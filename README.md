@@ -9,16 +9,14 @@
 ## 安装
 
 ```bash
-# 推荐：预编译二进制（无需 Rust 工具链），发布 Release 后可用
-cargo binstall lilyco-switch
-
-# 或源码安装
+cargo binstall lilyco-switch                       # 预编译二进制（需 Release 资产）
+cargo binstall --manifest-path crates/switch-cli/Cargo.toml lilyco-switch  # 本地 manifest
 cargo install --path crates/switch-cli
 ```
 
-> `cargo binstall` 从 GitHub Releases 下载 `lilyco-switch-{target}.tgz`。
-> 若 crate 尚未发布到 crates.io，可用
-> `cargo binstall --manifest-path crates/switch-cli/Cargo.toml lilyco-switch`。
+发布流程：仓库 `Lyco-team/lilyco-switch`，push `v*` tag 触发
+`.github/workflows/release.yml`，构建 6 target 并上传 `lilyco-switch-{target}.tgz`
+到 GitHub Release；binstall 按 `{ repo }/releases/download/v{ version }/{ name }-{ target }.tgz` 下载。
 
 ## 快速开始
 
