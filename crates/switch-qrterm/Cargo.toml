@@ -11,6 +11,6 @@ categories = ["command-line-interface"]
 [dependencies]
 qrcode = { workspace = true }
 crossterm = { workspace = true }
-switch-core = { path = "../switch-core", version = "0.1.0" }
+switch-core = { path = "../switch-core", version = "0.1.1" }
 rqrr = { version = "0.11" }
 image = { version = "0.25", default-features = false, features = ["png"] }

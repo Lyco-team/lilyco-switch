@@ -14,7 +14,7 @@
 3. **本地 mock HTTP server**（std `TcpListener`，零额外依赖）测完整链路。
 4. **真机冒烟**（`#[ignore]`，不进 CI）验证真实 passport 可达。
 
-## 测试清单（19 个）
+## 测试清单（22 个）
 
 | crate | 测试 | 覆盖 |
 |---|---|---|
@@ -91,9 +91,15 @@ sessionid=7466c4a7a058ad55... cookies=28
 能力描述（文档/表格/PPT/飞书/浏览器 agent），普通豆包是 Seed 自述，可区分。
 8 个 conversation_id 全不同 → 证明每次切换真正发起独立请求。
 
-## 本次修复（测试驱动发现的真实 bug）
+## 本次修复（测试 + 真机驱动的真实 bug）
 
 1. mock server 死锁（阻塞 `incoming()`）→ 改 nonblocking + poll。
 2. mock HTTP `Content-Length` 因多余空行错位 → 显式拼头。
-3. **生产 bug**：confirmed 的 redirect 可能是相对路径 → 生产代码拼接 base
-   （`doubao_client_full_login_flow` 测出来的）。
+3. confirmed 的 redirect 可能是相对路径 → 生产代码拼接 base。
+4. **v0.1.1 真机 bug（用户扫码成功却无提示）**：`parse_check_response` 旧实现
+   要求 `redirect_url` 非空才算 confirmed；真机扫码成功后该字段为空，导致
+   一直 Pending、CLI 只打印 `......` 不提示成功。按 `doubao2api/qr_login.py`
+   语义修正：confirmed 本身即成功，redirect 可选；sessionid 由 check 响应
+   Set-Cookie 或 redirect 补充；导出后校验 sessionid 存在否则明确报错。
+   回归测试 `doubao_client_confirmed_no_redirect_with_cookie` +
+   `parse_check_confirmed_without_redirect_is_success` 覆盖。

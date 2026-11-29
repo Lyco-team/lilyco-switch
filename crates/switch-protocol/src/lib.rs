@@ -352,12 +352,13 @@ fn parse_qrcode_response(resp: &Value) -> Result<(String, Vec<u8>)> {
     Ok((token, png))
 }
 
-/// 纯解析：check_qrconnect 响应 → 状态 + redirect_url（无 IO，可单测）。
+/// 纯解析：check_qrconnect 响应 → 状态（无 IO，可单测）。
+/// 对齐 doubao2api/qr_login.py：confirmed 本身就是成功，redirect_url 可选。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QrConnectState {
-    Pending,     // new / scanned / 非 JSON / error_code != 0
-    Confirmed(String), // redirect_url
-    Expired,     // description 含 expired/过期
+    Pending,                          // new / scanned / error_code != 0 / message != success
+    Confirmed(Option<String>),        // 已确认；Some=需跟随的 redirect_url，None=直接用当前 cookie
+    Expired,                          // description 含 expired/过期
 }
 
 fn parse_check_response(body: &Value) -> QrConnectState {
@@ -369,11 +370,17 @@ fn parse_check_response(body: &Value) -> QrConnectState {
         return QrConnectState::Expired;
     }
     if code != 0 { return QrConnectState::Pending; }
+    // Python 参考实现额外要求顶层 message == success（缺省视为成功，兼容字段缺失的响应）
+    if let Some(msg) = body.get("message").and_then(Value::as_str) {
+        if msg != "success" { return QrConnectState::Pending; }
+    }
     match d.get("status").and_then(Value::as_str).unwrap_or("") {
+        // 关键修复：confirmed 不要求 redirect_url —— 真机扫码成功但 redirect 为空时
+        // 也必须判定为成功（此前因此一直 Pending，用户看到"扫码成功却无提示"）。
         "confirmed" => {
-            let redirect = d.get("redirect_url").and_then(Value::as_str).unwrap_or("");
-            if redirect.is_empty() { QrConnectState::Pending }
-            else { QrConnectState::Confirmed(redirect.to_string()) }
+            let redirect = d.get("redirect_url").and_then(Value::as_str)
+                .filter(|s| !s.is_empty()).map(str::to_string);
+            QrConnectState::Confirmed(redirect)
         }
         _ => QrConnectState::Pending, // new / scanned / 其它
     }
@@ -401,16 +408,26 @@ pub fn doubao_qr_poll(s: &DoubaoQrSession) -> Result<Option<String>> {
     match parse_check_response(&body) {
         QrConnectState::Pending | QrConnectState::Expired => Ok(None),
         QrConnectState::Confirmed(redirect) => {
-            // 跟随 redirect，ureq cookie jar 自动累积 sessionid。
-            // 真实 API 返回绝对 URL，但兼容相对路径（拼接 base）。
-            let redirect_url = if redirect.starts_with("http://") || redirect.starts_with("https://") {
-                redirect
-            } else {
-                format!("{}{}", s.config.base, redirect)
-            };
-            s.agent.get(&redirect_url).call()
-                .map_err(|e| SwitchError::Network(format!("豆包 redirect: {e}")))?;
-            Ok(Some(export_cookies(&s.agent)))
+            // confirmed 即成功；redirect 可选（真机可能为空）。
+            // 先导出当前 cookie jar（check_qrconnect 响应可能已 Set-Cookie sessionid）。
+            if let Some(redirect) = redirect {
+                // 跟随 redirect，ureq cookie jar 自动累积 sessionid。
+                // 兼容相对路径（拼接 base）。
+                let redirect_url = if redirect.starts_with("http://") || redirect.starts_with("https://") {
+                    redirect
+                } else {
+                    format!("{}{}", s.config.base, redirect)
+                };
+                s.agent.get(&redirect_url).call()
+                    .map_err(|e| SwitchError::Network(format!("豆包 redirect: {e}")))?;
+            }
+            let cookie = export_cookies(&s.agent);
+            if !cookie.contains("sessionid=") {
+                return Err(SwitchError::InvalidAuth(
+                    "豆包 confirmed 但 cookie 中缺 sessionid（可能 redirect 未携带登录态）".to_string()
+                ));
+            }
+            Ok(Some(cookie))
         }
     }
 }
@@ -482,14 +499,22 @@ mod tests {
         }});
         assert_eq!(
             parse_check_response(&body),
-            QrConnectState::Confirmed("https://www.doubao.com/flow-account/callback?code=abc".to_string())
+            QrConnectState::Confirmed(Some("https://www.doubao.com/flow-account/callback?code=abc".to_string()))
         );
     }
 
     #[test]
-    fn parse_check_confirmed_without_redirect_is_pending() {
-        // confirmed 但缺 redirect_url 不能当作成功（防无声失败）
+    fn parse_check_confirmed_without_redirect_is_success() {
+        // 关键回归：真机扫码成功后 redirect_url 可能为空 —— 不能判为 Pending，
+        // 否则 CLI 一直转圈、用户看到"扫码成功却无提示"。
         let body = json!({"data": {"status": "confirmed", "error_code": 0}});
+        assert_eq!(parse_check_response(&body), QrConnectState::Confirmed(None));
+    }
+
+    #[test]
+    fn parse_check_message_not_success_is_pending() {
+        // 对齐 Python：顶层 message != success 视为未确认
+        let body = json!({"message": "fail", "data": {"status": "confirmed", "error_code": 0}});
         assert_eq!(parse_check_response(&body), QrConnectState::Pending);
     }
 
@@ -616,6 +641,73 @@ mod tests {
         // 3) poll 第二次 → confirmed，返回 cookie
         let cookie = doubao_qr_poll(&session).unwrap().expect("确认后拿到 cookie");
         assert!(cookie.contains("sessionid=abc123"), "cookie: {cookie}");
+        tx.send(()).ok(); handle.join().ok();
+    }
+
+    #[test]
+    fn doubao_client_confirmed_no_redirect_with_cookie() {
+        // 真机回归：扫码成功后 confirmed 但 redirect_url 为空，
+        // sessionid 由 check 响应的 Set-Cookie 直接写入 jar。
+        // 旧实现要求 redirect 非空 → 一直 Pending → 用户看到"扫码成功却无提示"。
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel::<()>();
+        let handle = thread::spawn(move || {
+            let mut check_count = 0usize;
+            loop {
+                if rx.try_recv().is_ok() { break; }
+                let mut stream = match listener.accept() {
+                    Ok((s, _)) => s,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(std::time::Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(_) => break,
+                };
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let path = req.split_whitespace().nth(1).unwrap_or("/");
+
+                let (body, cookie) = if path.contains("csrf_token") {
+                    (json!({"data": {"passport_csrf_token": "csrf-mock"}}).to_string(), "")
+                } else if path.contains("get_qrcode") {
+                    let png = switch_qrterm::encode_png("https://www.doubao.com/scan-login?token=mocktoken").unwrap();
+                    let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+                    (json!({"data": {"token": "mocktoken", "qrcode": format!("data:image/png;base64,{b64}")}}).to_string(), "")
+                } else if path.contains("check_qrconnect") {
+                    check_count += 1;
+                    if check_count == 1 {
+                        (json!({"data": {"status": "scanned", "error_code": 0}}).to_string(), "")
+                    } else {
+                        // confirmed，无 redirect_url；sessionid 直接随本响应 Set-Cookie
+                        (json!({"data": {"status": "confirmed", "error_code": 0}}).to_string(),
+                         "sessionid=realseSSION; Path=/")
+                    }
+                } else {
+                    ("{}".to_string(), "")
+                };
+                let mut resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
+                    body.len()
+                );
+                if !cookie.is_empty() {
+                    resp.push_str(&format!("Set-Cookie: {cookie}\r\n"));
+                }
+                resp.push_str("\r\n");
+                resp.push_str(&body);
+                stream.write_all(resp.as_bytes()).ok();
+            }
+        });
+        let cfg = DoubaoClientConfig {
+            base: format!("http://{addr}"), aid: "497858".into(), user_agent: DOUBAO_UA.into(),
+        };
+        let session = doubao_qr_start_with(cfg).unwrap();
+        assert_eq!(doubao_qr_poll(&session).unwrap(), None, "scanned=pending");
+        let cookie = doubao_qr_poll(&session).unwrap()
+            .expect("confirmed 无 redirect 也必须成功返回 cookie");
+        assert!(cookie.contains("sessionid=realseSSION"), "cookie: {cookie}");
         tx.send(()).ok(); handle.join().ok();
     }
 
