@@ -1,0 +1,11 @@
+/home/lilyco/lilyco-switch/target/debug/build/fdeflate/5f22fb5936cd4fdc/out/fdeflate-5f22fb5936cd4fdc.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/compress.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/decompress.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/huffman.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/tables.rs
+
+/home/lilyco/lilyco-switch/target/debug/build/fdeflate/5f22fb5936cd4fdc/out/libfdeflate-5f22fb5936cd4fdc.rlib: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/compress.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/decompress.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/huffman.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/tables.rs
+
+/home/lilyco/lilyco-switch/target/debug/build/fdeflate/5f22fb5936cd4fdc/out/libfdeflate-5f22fb5936cd4fdc.rmeta: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/compress.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/decompress.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/huffman.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/tables.rs
+
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/lib.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/compress.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/decompress.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/huffman.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/fdeflate-0.3.7/src/tables.rs:

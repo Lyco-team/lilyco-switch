@@ -12,6 +12,24 @@
 | Qoder (CN/Global) | `DevicePkce` | ✅ | PKCE S256 设备授权页 URL → 轮询 token |
 | Trae | `LocalCallback` | ⚠️ | 需本机 Trae 客户端 `globalStorage/storage.json` 内 icube RSA 私钥信封（device_id 同源）。**本机未装 Trae 客户端，客观受阻**——已给出明确前置错误，不静默失败。 |
 | 豆包/千问/Kimi/ZCode | `CdpCookie` | ✅ | 委托 `lwebai login`（CDP 驱动网页扫码，cookies 0600 落盘）—— **四工具全部真机验证通过** |
+| **豆包客户端** | `DoubaoPassport` | ✅ | **抖音 passport QR 登录（客户端 API，非网页 CDP）**：csrf → get_qrcode → rqrr 解 PNG → 终端渲染 → check_qrconnect → cookie 0600 落盘 |
+
+## 豆包客户端 + 多模型网关（BuddySwitch 模式）
+
+按 BuddySwitch `buddy-switch-gateway` 的做法：豆包走**客户端通道**（`DoubaoDesktop/2.32.6` UA + Cookie 凭据），
+外部网关聚合多模型。本机已有 Apache-2.0 的 `doubao2api`（`~/.local/share/lilyco-doubao/doubao2api-main`）。
+
+- `lilyco-switch doubao-client [账号]` — Rust 实现 passport QR 登录，cookie 0600 落盘
+- `lilyco-switch gateway start|status|models` — 托管 doubao2api，OpenAI 兼容端点：
+  `/v1/models` + `/v1/chat/completions` + `/v1/images/generations` + `/v1/audio/generations`
+- `lilyco-switch models [filter]` — 列各工具模型：
+  - 豆包客户端：`auto, doubao-2.1-lite/pro, deepseek-v4-flash, kimi-k3.1-pro, glm-5.3, doubao-think/expert, doubao-image/music/video`
+  - ChatGPT：`gpt-6.2-sol` 等（lchatgpt）
+  - DeepSeek：`deepseek-chat/reasoner`（ldeepseek）
+
+> QR 解码闭环：`qrcode` crate 编码 + `rqrr` crate 解码（均 Apache-2.0）。
+> passport 返回 base64 PNG → `rqrr` 解出真实 URL（`doubao.com/flow-account/scan-login?...token=...`）
+> → 用我们的 ASCII 渲染到终端。实测 zbarimg 反扫成功。
 
 > 关键认知：BuddySwitch 上游的 `auth/state` 只返回 `{state, authUrl}`，
 > 二维码是前端 npm `qrcode` 库编码 `authUrl` 生成的。终端渲染就是把这一步
@@ -33,6 +51,12 @@ QR-Code:https://qoder.com.cn/device/selectAccounts?challenge=...&nonce=...&clien
 
 # ZCode CDP 委托（lilyco-switch zcode testacc --no-open）：
 [Info] ZCode：打开 https://chat.z.ai/（CDP 9229）→ 已保存 18 条 cookies
+
+# 豆包客户端 QR（lilyco-switch doubao-client testqr）→ 终端 QR → zbarimg 反扫：
+QR-Code:https://www.doubao.com/flow-account/scan-login?...&token=e9628f38aa1e30b18455a966f463de57_lq&...
+
+# doubao2api 网关 /v1/models → 豆包+千问全系模型（24 个）
+# rqrr 解码真机豆包 PNG QR → 还原 URL（decode_doubao_qr_roundtrip 测试通过）
 
 # Kimi / 千问 CDP 委托：均正确识别 provider 并到达登录页
 # Qoder 轮询端点校正：/api/v1/deviceToken/poll 实测 HTTP 404（未授权 pending，端点正确）

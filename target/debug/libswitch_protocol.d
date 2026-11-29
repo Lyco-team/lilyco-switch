@@ -1,0 +1,1 @@
+/home/lilyco/lilyco-switch/target/debug/libswitch_protocol.rlib: /home/lilyco/lilyco-switch/crates/switch-core/src/lib.rs /home/lilyco/lilyco-switch/crates/switch-protocol/src/lib.rs /home/lilyco/lilyco-switch/crates/switch-qrterm/src/lib.rs

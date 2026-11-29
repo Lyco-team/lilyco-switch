@@ -251,6 +251,142 @@ fn default_machine_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+// ---------------------------------------------------------------------------
+// 豆包客户端：抖音 passport QR 登录（BuddySwitch external-gateway 同款客户端通道）
+// ---------------------------------------------------------------------------
+
+const DOUBAO_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
+    (KHTML, like Gecko) DoubaoDesktop/2.32.6 Chrome/147.0.7727.149 Safari/537.36";
+const DOUBAO_AID: &str = "497858";
+
+/// 豆包 QR 会话：token + csrf + QR URL + 持久化 agent（cookie jar）。
+#[derive(Debug, Clone)]
+pub struct DoubaoQrSession {
+    pub login_id: String,
+    pub token: String,
+    pub csrf: String,
+    pub verification_uri: String,
+    pub agent: ureq::Agent,
+}
+
+fn doubao_agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .user_agent(DOUBAO_UA)
+        .build()
+        .new_agent()
+}
+
+/// 豆包发起 QR 登录：csrf → get_qrcode，返回 QR 内容 URL（供终端渲染）。
+/// 复用 switch-qrterm 的 decode_png 把 passport 返回的 PNG 解成 URL。
+pub fn doubao_qr_start() -> Result<DoubaoQrSession> {
+    // ureq Agent 自动管理 cookie（csrf → qrcode → check 需同一会话）
+    let agent = doubao_agent();
+
+    // 1) 访问登录页收集基础 cookie
+    agent.get("https://www.doubao.com/chat/login").call()
+        .map_err(|e| SwitchError::Network(format!("豆包登录页: {e}")))?;
+
+    // 2) csrf token
+    let csrf_resp = agent.get(&format!(
+        "https://www.doubao.com/passport/safe/csrf_token/?aid={DOUBAO_AID}"
+    )).header("Accept", "application/json").call()
+        .map_err(|e| SwitchError::Network(format!("豆包 csrf: {e}")))?;
+    let csrf_json: Value = csrf_resp.into_body().read_json()
+        .map_err(|e| SwitchError::InvalidAuth(format!("豆包 csrf 非 JSON: {e}")))?;
+    let csrf = csrf_json.get("data").and_then(|d| d.get("passport_csrf_token"))
+        .and_then(Value::as_str).unwrap_or("").to_string();
+    if csrf.is_empty() {
+        return Err(SwitchError::InvalidAuth("豆包 csrf token 为空".to_string()));
+    }
+
+    // 3) get_qrcode → token + base64 PNG
+    let next = urlencode("https://www.doubao.com/chat/");
+    let qr_resp = agent.get(&format!(
+        "https://www.doubao.com/passport/web/get_qrcode/?next={next}&aid={DOUBAO_AID}"
+    ))
+        .header("x-tt-passport-csrf-token", &csrf)
+        .header("Referer", "https://www.doubao.com/chat/login")
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|e| SwitchError::Network(format!("豆包 get_qrcode: {e}")))?;
+    let qr_json: Value = qr_resp.into_body().read_json()
+        .map_err(|e| SwitchError::InvalidAuth(format!("豆包 qrcode 非 JSON: {e}")))?;
+    let data = qr_json.get("data").cloned().unwrap_or_else(|| json!({}));
+    let token = data.get("token").and_then(Value::as_str).unwrap_or("").to_string();
+    if token.is_empty() {
+        return Err(SwitchError::InvalidAuth("豆包 QR token 为空".to_string()));
+    }
+    let qr_field = data.get("qrcode").and_then(Value::as_str).unwrap_or("");
+    let b64 = qr_field.split(',').last().unwrap_or("");
+    let png = base64::engine::general_purpose::STANDARD.decode(b64)
+        .map_err(|e| SwitchError::Render(format!("豆包 QR base64 解码失败: {e}")))?;
+    // 用 rqrr 从 PNG 解出真实登录 URL
+    let verification_uri = switch_qrterm::decode_png(&png)?;
+
+    Ok(DoubaoQrSession {
+        login_id: format!("doubao_{}", uuid::Uuid::new_v4().simple()),
+        token, csrf, verification_uri, agent,
+    })
+}
+
+/// 豆包轮询一次：check_qrconnect，new/waiting → None，confirmed → Some(cookie)。
+/// 返回值为 cookie 字符串（供 doubao2api / 客户端 API 使用）。
+pub fn doubao_qr_poll(s: &DoubaoQrSession) -> Result<Option<String>> {
+    let next = urlencode("https://www.doubao.com");
+    let url = format!(
+        "https://www.doubao.com/passport/web/check_qrconnect/?next={next}&token={}&aid={DOUBAO_AID}",
+        s.token
+    );
+    let resp = match s.agent.get(&url)
+        .header("x-tt-passport-csrf-token", &s.csrf)
+        .header("Accept", "application/json")
+        .call()
+    {
+        Ok(r) => r,
+        Err(ureq::Error::StatusCode(202 | 404)) => return Ok(None),
+        Err(e) => return Err(SwitchError::Network(format!("豆包 check_qrconnect: {e}"))),
+    };
+    let body: Value = resp.into_body().read_json()
+        .map_err(|e| SwitchError::InvalidAuth(format!("豆包 check 非 JSON: {e}")))?;
+    let d = body.get("data").cloned().unwrap_or_else(|| json!({}));
+    let status = d.get("status").and_then(Value::as_str).unwrap_or("");
+    let code = d.get("error_code").and_then(Value::as_i64)
+        .or_else(|| body.get("error_code").and_then(Value::as_i64)).unwrap_or(-1);
+    if code != 0 { return Ok(None); }
+    match status {
+        "new" | "scanned" => Ok(None),
+        "confirmed" => {
+            let redirect = d.get("redirect_url").and_then(Value::as_str).unwrap_or("");
+            if redirect.is_empty() {
+                return Err(SwitchError::InvalidAuth("豆包 confirmed 但缺 redirect_url".to_string()));
+            }
+            // 跟随 redirect，ureq cookie jar 自动累积 sessionid
+            s.agent.get(redirect).call()
+                .map_err(|e| SwitchError::Network(format!("豆包 redirect: {e}")))?;
+            Ok(Some(export_cookies(&s.agent)))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn urlencode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// 从 agent 的 cookie jar 导出为 `k=v; k=v` 字符串（供 doubao2api / 客户端 API）。
+fn export_cookies(agent: &ureq::Agent) -> String {
+    let jar = agent.cookie_jar_lock();
+    jar.iter().map(|c| format!("{}={}", c.name(), c.value()))
+        .collect::<Vec<_>>().join("; ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

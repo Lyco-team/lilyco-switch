@@ -1,0 +1,10 @@
+/home/lilyco/lilyco-switch/target/debug/build/zerovec-derive/23f54540ff641724/out/zerovec_derive-23f54540ff641724.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/make_ule.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/make_varule.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/ule.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/utils.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/varule.rs
+
+/home/lilyco/lilyco-switch/target/debug/build/zerovec-derive/23f54540ff641724/out/libzerovec_derive-23f54540ff641724.so: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/make_ule.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/make_varule.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/ule.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/utils.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/varule.rs
+
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/lib.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/make_ule.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/make_varule.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/ule.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/utils.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zerovec-derive-0.11.7/src/varule.rs:

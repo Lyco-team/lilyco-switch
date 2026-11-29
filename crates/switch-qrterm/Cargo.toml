@@ -8,3 +8,5 @@ license.workspace = true
 qrcode = { workspace = true }
 crossterm = { workspace = true }
 switch-core = { path = "../switch-core" }
+rqrr = { version = "0.11" }
+image = { version = "0.25", default-features = false, features = ["png"] }

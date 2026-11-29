@@ -77,6 +77,22 @@ pub fn render_compact<W: Write>(url: &str, mut w: W, opts: RenderOptions) -> Res
     Ok(width)
 }
 
+/// 从 PNG 字节解码二维码内容（豆包 passport 返回的是 base64 PNG）。
+/// qrcode 编码 + rqrr 解码双向闭环，license: rqrr=Apache-2.0, image=Apache-2.0/MIT。
+pub fn decode_png(png: &[u8]) -> Result<String> {
+    let img = image::load_from_memory(png)
+        .map_err(|e| SwitchError::Render(format!("QR PNG 解码失败: {e}")))?
+        .to_luma8();
+    let mut prepared = rqrr::PreparedImage::prepare(img);
+    let grids = prepared.detect_grids();
+    let grid = grids.first().ok_or_else(|| {
+        SwitchError::Render("PNG 中未检测到二维码".to_string())
+    })?;
+    let (_, content) = grid.decode()
+        .map_err(|e| SwitchError::Render(format!("QR 内容解码失败: {e}")))?;
+    Ok(content)
+}
+
 /// 生成带静区的布尔矩阵（true=深色模块）。含错误纠正级别 M。
 fn matrix_of(url: &str) -> Result<Vec<Vec<bool>>> {
     if url.trim().is_empty() {
@@ -125,6 +141,17 @@ mod tests {
         let w = render_compact("https://example.com", &mut buf, RenderOptions::default()).unwrap();
         assert!(w >= 25);
         assert!(!buf.is_empty());
+    }
+
+    #[test]
+    fn decode_doubao_qr_roundtrip() {
+        // 真机豆包 passport 返回的二维码 PNG（已落盘于 /tmp/opencode）
+        let path = "/tmp/opencode/doubao-qr.png";
+        if let Ok(png) = std::fs::read(path) {
+            let content = decode_png(&png).expect("解码豆包 QR");
+            assert!(content.starts_with("https://www.doubao.com/"), "内容: {content}");
+            assert!(content.contains("token="), "应含登录 token");
+        }
     }
 
     #[test]

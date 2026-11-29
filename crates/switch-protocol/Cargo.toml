@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 switch-core = { path = "../switch-core" }
+switch-qrterm = { path = "../switch-qrterm" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ureq = { workspace = true }
