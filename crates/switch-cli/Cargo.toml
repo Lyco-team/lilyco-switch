@@ -28,7 +28,7 @@ toml = { workspace = true }
 # 用 { target } 完整 triple，与 CI matrix 一一对应。
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tgz"
-bin-dir = "{ bin }{ binary-ext }"
+bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
 pkg-fmt = "tgz"
 # 发布到 crates.io 后可去掉 compile fallback；未发布时允许源码兜底。
 disabled-strategies = ["quick-install"]
