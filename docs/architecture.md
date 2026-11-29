@@ -1,64 +1,80 @@
-# lilyco-switch — 可行性 POC 与架构
+# lilyco-switch — 架构与验证
 
-## 一句话目标
+## 目标
+终端二维码登录 + 多 AI 工具账号切换（Rust，按 lyco_dev 规范）。
+统一入口覆盖 **WorkBuddy / Trae / Qoder / 豆包 / 千问 / Kimi / ZCode** 共 7 个工具。
 
-把 BuddySwitch 的「API 拿授权 state → 二维码编码 → 轮询 token」链路搬到**纯 Rust 终端**，
-按 `lyco_dev` 规范模块化，支持 WorkBuddy / Trae / Qoder 多工具多账号切换。
+## 登录通道（强类型 `LoginKind`，禁止字符串判断流程）
 
-## 关键发现（为什么可行）
+| 工具 | 通道 | 终端 QR | 说明 |
+|---|---|---|---|
+| WorkBuddy (CN/Global) | `ApiState` | ✅ | `POST /v2/plugin/auth/state` → 编码 authUrl → 轮询 token |
+| Qoder (CN/Global) | `DevicePkce` | ✅ | PKCE S256 设备授权页 URL → 轮询 token |
+| Trae | `LocalCallback` | ⚠️ | 需本机 Trae 客户端 icube 设备私钥 + 固定回调口，已给出前置错误提示 |
+| 豆包/千问/Kimi/ZCode | `CdpCookie` | ✅ | 委托 `lwebai login`（CDP 驱动网页扫码，cookies 0600 落盘） |
 
-1. **BuddySwitch 自己不生成登录二维码**。`POST /v2/plugin/auth/state` 只返回
-   `{ state, authUrl }`。前端 `auth-link-panel.tsx` 用 npm `qrcode` 把 `authUrl`
-   编码成二维码。→ 终端渲染就是把这一步换成 Rust `qrcode` crate。
-
-2. **你扫错的码是另一种东西**。`qq-qrcode.png`（`txz.qq.com`）是 WorkBuddy AI
-   网页登录页里 QQ/微信登录的码，和 state 授权码（`www.workbuddy.cn/login?state=...`）
-   完全不同。本 POC 渲染的是后者，从根上避免串号。
-
-3. **CDP 路线不适用**。`lilyco-webai` 是截图网页二维码（PNG），拿不到 URL 字符串；
-   本 POC 走 API + 重新编码，才能纯终端渲染。
+> 关键认知：BuddySwitch 上游的 `auth/state` 只返回 `{state, authUrl}`，
+> 二维码是前端 npm `qrcode` 库编码 `authUrl` 生成的。终端渲染就是把这一步
+> 换成 Rust `qrcode` crate。用户之前扫的 `qq-qrcode.png`（`txz.qq.com`）
+> 是 WorkBuddy AI 网页的 QQ/微信登录码，与此 state 授权码完全不同，本工具从根上避免串号。
 
 ## 真机验证（2026-11-29）
 
 ```
-cargo run -p switch-cli -- workbuddy cn
-# 终端输出 ASCII 二维码 → 转 PNG → zbarimg 反扫：
-QR-Code:https://www.workbuddy.cn/login?platform=workbuddy&state=a1feef06-...
+# WorkBuddy CN 终端 QR → 转 PNG → zbarimg 反扫：
+QR-Code:https://www.workbuddy.cn/login?platform=workbuddy&state=61f6eab4-...
+
+# Qoder CN 终端 QR → 反扫：
+QR-Code:https://qoder.com.cn/device/selectAccounts?challenge=...&nonce=...&client_id=...&machine_id=...&redirect_uri=qoder-work-cn://
+
+# 豆包 CDP 委托（lilyco-switch doubao testacc --no-open）：
+[Info] 检测到已登录，已保存 27 条 cookies 到 ~/.local/share/lwebai/accounts/doubao/testacc.json
+{"ok":true,"provider":"doubao","account":"testacc","cookie_count":27}
 ```
 
-与后端返回的 `verificationUri` **逐字一致**，证明链路成立。
+三通道（API-state / PKCE / CDP）全部实测打通。`cargo test --workspace` 全过、零警告。
 
-## Workspace 结构（Rule of 4）
+## Workspace 结构（Rule of 4，≤4 字段/类型）
 
 ```
 crates/
-├── switch-core/      零 IO 强类型：Tool/Realm/AuthState/AuthSession/AccountMeta/SwitchError
-├── switch-protocol/  OAuth 适配：start(state) + poll_once(token)，端点差异查表
-├── switch-qrterm/    终端渲染：render(ASCII ██/空格) + render_compact(▀▄█ 彩色)
-└── switch-cli/       薄组装层：start → 渲染 → 轮询
-config/providers.toml 配置外置（轮询间隔 / 超时）
+├── switch-core/      零 IO 强类型：Tool(7)/LoginKind/Realm/AuthState/AuthSession/DeviceSession/AccountMeta/SwitchError
+├── switch-protocol/  OAuth 适配：workbuddy_start/poll、qoder_start/poll（PKCE via sha2+base64+rand_core）、统一 start/poll 分派
+├── switch-qrterm/    终端渲染：render(ASCII ██/空格, 任何终端可扫) + render_compact(▀▄█ 彩色)
+└── switch-cli/       薄组装：login/list/lwebai 子命令，CDP 工具委托 lwebai
+config/providers.toml  配置外置（轮询间隔）
 ```
 
-## 依赖（license 已核验，符合 MIT/Apache 红线）
+## 依赖（license 已核验，MIT/Apache 红线）
 
-| crate | 版本 | License | 用途 |
-|---|---|---|---|
-| qrcode | 0.15 | Apache-2.0 | QR 矩阵编码 |
-| crossterm | 0.29 | MIT | 紧凑彩色渲染 |
-| ureq | 3 | MIT/Apache | 同步 HTTP |
-| serde/toml/thiserror/uuid | — | MIT/Apache | 强类型/配置/错误/id |
+| crate | license | 用途 |
+|---|---|---|
+| qrcode 0.15 | Apache-2.0 | QR 矩阵编码 |
+| crossterm 0.29 | MIT | 紧凑彩色渲染 |
+| ureq 3 | MIT/Apache | 同步 HTTP |
+| base64 / sha2 / rand_core | MIT/Apache | Qoder PKCE S256 |
+| serde/toml/thiserror/uuid | MIT/Apache | 强类型/配置/错误/id |
 
 ## 可复用的 lilyco 生态件
 
-- `Lyco-team/lilyco-ai` 的 `lilyco-webchat-core`：CDP 底座、Bearer 鉴权、限流
-- `lilyco-webai`：Provider enum + 多账号池（0600 账号文件）
+- `Lyco-team/lilyco-ai` 的 `lilyco-webai`（lwebai）：CDP 底座 + 豆包/千问/Kimi/ZCode Provider + 0600 账号库 —— **已通过委托集成**
 - `lilyco-codearts`：签到 + 积分 + OpenAI 网关
-- 上游 `NextAgentX/qoder-trae-workbuddy-switch`：OAuth 端点与 region 表（本 POC 已引用）
+- 上游 `NextAgentX/qoder-trae-workbuddy-switch`：OAuth 端点 + region 表（本 POC 引用）
+
+## 用法
+
+```bash
+cargo run -p switch-cli -- help
+cargo run -p switch-cli -- list
+cargo run -p switch-cli -- workbuddy cn          # API-state 终端 QR
+cargo run -p switch-cli -- qoder global          # PKCE 设备流终端 QR
+cargo run -p switch-cli -- doubao work --fresh   # CDP 登录豆包第二账号（委托 lwebai）
+cargo run -p switch-cli -- lwebai accounts       # 透传 lwebai
+```
 
 ## 下一步（未做）
 
-- [ ] 把端点表外置到 `providers.toml`（当前内联在 protocol）
-- [ ] 账号库落盘（0600 + WAL），复用 lilyco-webai 的 accounts 模式
-- [ ] 把 Trae / Qoder 的 OAuth 流程接入 protocol
+- [ ] 端点表外置到 `providers.toml`（当前内联在 protocol）
+- [ ] Trae 设备流完整接入（需本机 Trae 客户端私钥，当前给前置错误）
 - [ ] systemd 定时签到（复用 lilyco-codearts）
 - [ ] GitHub Actions 全平台构建（zig + cargo-zigbuild）
