@@ -56,6 +56,27 @@ Qoder      → https://qoder.com.cn/device/selectAccounts?challenge=...
 豆包客户端  → https://www.doubao.com/flow-account/scan-login?...&token=...
 ```
 
+## 真机对话 + 模型切换（客户端 API）
+
+可重复脚本：`~/.local/share/lilyco-doubao/doubao2api-main/tests/test_client_api_replies.py`
+（前置：`lwebai login --provider doubao` 产生已登录 cookie）。
+
+```
+$ .venv/bin/python tests/test_client_api_replies.py
+sessionid=7466c4a7a058ad55... cookies=28
+[OK] doubao (快速): '收到' conv=38457377730615042
+[OK] doubao-pro (快速别名): '收到' conv=38457377743090946
+[OK] doubao-think (思考): '2' conv=38457377721520642
+[OK] doubao-expert (专家): '收到' conv=38457317548365570
+
+模型切换（conversation_id 全不同）: OK
+✅ 客户端 API 回复 + 模型切换全部通过
+```
+
+机制：`DoubaoChatClient.chat_completion(text, need_deep_think)`，
+`need_deep_think` 0=快速/1=思考/3=专家，走豆包客户端 API（非网页 CDP）。
+4 个 conversation_id 全不同 → 证明每次切换真正发起独立请求，模型切换生效。
+
 ## 本次修复（测试驱动发现的真实 bug）
 
 1. mock server 死锁（阻塞 `incoming()`）→ 改 nonblocking + poll。
