@@ -76,7 +76,7 @@ crates/
 ├── switch-core/      零 IO 强类型：Tool(7)/LoginKind/Realm/AuthState/AuthSession/DeviceSession/AccountMeta/SwitchError
 ├── switch-protocol/  OAuth 适配：workbuddy_start/poll、qoder_start/poll（PKCE via sha2+base64+rand_core）、统一 start/poll 分派
 ├── switch-qrterm/    终端渲染：render(ASCII ██/空格, 任何终端可扫) + render_compact(▀▄█ 彩色)
-└── switch-cli/       薄组装：login/list/lwebai 子命令，CDP 工具委托 lwebai
+└── switch-cli/  (bin: lilyco-switch)  薄组装：login/list/lwebai 子命令，CDP 工具委托 lwebai
 config/providers.toml  配置外置（轮询间隔）
 ```
 
@@ -99,12 +99,12 @@ config/providers.toml  配置外置（轮询间隔）
 ## 用法
 
 ```bash
-cargo run -p switch-cli -- help
-cargo run -p switch-cli -- list
-cargo run -p switch-cli -- workbuddy cn          # API-state 终端 QR
-cargo run -p switch-cli -- qoder global          # PKCE 设备流终端 QR
-cargo run -p switch-cli -- doubao work --fresh   # CDP 登录豆包第二账号（委托 lwebai）
-cargo run -p switch-cli -- lwebai accounts       # 透传 lwebai
+cargo run -p lilyco-switch -- help
+cargo run -p lilyco-switch -- list
+cargo run -p lilyco-switch -- workbuddy cn          # API-state 终端 QR
+cargo run -p lilyco-switch -- qoder global          # PKCE 设备流终端 QR
+cargo run -p lilyco-switch -- doubao work --fresh   # CDP 登录豆包第二账号（委托 lwebai）
+cargo run -p lilyco-switch -- lwebai accounts       # 透传 lwebai
 ```
 
 ## 下一步（未做）

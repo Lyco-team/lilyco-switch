@@ -1,8 +1,16 @@
 [package]
-name = "switch-cli"
+name = "lilyco-switch"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "统一多 AI 工具账号入口：WorkBuddy/Trae/Qoder/豆包/千问/Kimi/ZCode 终端 QR 登录 + 多账号切换 + 豆包客户端多模型网关"
+repository = "https://github.com/Lyco-team/lilyco-switch"
+keywords = ["cli", "qrcode", "login", "account", "gateway"]
+categories = ["command-line-interface", "authentication"]
+
+[[bin]]
+name = "lilyco-switch"
+path = "src/main.rs"
 
 [dependencies]
 switch-core = { path = "../switch-core" }
@@ -12,3 +20,15 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 ureq = { workspace = true }
 toml = { workspace = true }
+
+# ── cargo binstall ────────────────────────────────────────
+# 资产命名由 .github/workflows/release.yml 产出：
+#   lilyco-switch-{ target }.tgz，内含 lilyco-switch{ binary-ext }
+# 显式 pkg-url 避免依赖 crate 名 == 资产名（同组织 lilyco-chatgpt 踩过坑）。
+# 用 { target } 完整 triple，与 CI matrix 一一对应。
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.tgz"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+# 发布到 crates.io 后可去掉 compile fallback；未发布时允许源码兜底。
+disabled-strategies = ["quick-install"]

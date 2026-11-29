@@ -37,7 +37,7 @@
 | | `compact_render_produces_output` | 彩色半块渲染 |
 | | `decode_doubao_qr_roundtrip` | 真机豆包 PNG → URL（zbarimg 交叉验证过） |
 | | `empty_url_rejected` | 空 URL 拒绝 |
-| switch-cli | `client_cookie_saved_with_0600` | cookie 落盘 0600 + 内容正确 |
+| lilyco-switch (crate switch-cli) | `client_cookie_saved_with_0600` | cookie 落盘 0600 + 内容正确 |
 
 ## 运行
 

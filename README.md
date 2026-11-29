@@ -6,18 +6,32 @@
 三条登录通道（API-state / PKCE 设备流 / CDP 网页扫码）均已真机验证。
 详见 [docs/architecture.md](docs/architecture.md)。
 
+## 安装
+
+```bash
+# 推荐：预编译二进制（无需 Rust 工具链），发布 Release 后可用
+cargo binstall lilyco-switch
+
+# 或源码安装
+cargo install --path crates/switch-cli
+```
+
+> `cargo binstall` 从 GitHub Releases 下载 `lilyco-switch-{target}.tgz`。
+> 若 crate 尚未发布到 crates.io，可用
+> `cargo binstall --manifest-path crates/switch-cli/Cargo.toml lilyco-switch`。
+
 ## 快速开始
 
 ```bash
 cargo test --workspace
-cargo run -p switch-cli -- help
-cargo run -p switch-cli -- list                      # 汇总所有工具账号
-cargo run -p switch-cli -- workbuddy cn              # CN 版终端 QR
-cargo run -p switch-cli -- qoder global              # Qoder 国际版 PKCE 终端 QR
-cargo run -p switch-cli -- doubao work --fresh       # CDP 登录豆包第二账号
-cargo run -p switch-cli -- doubao-client work         # 豆包客户端 QR 登录（passport API）
-cargo run -p switch-cli -- models                     # 列所有工具模型
-cargo run -p switch-cli -- gateway start              # 启动豆包多模型网关（OpenAI 兼容）
+cargo run -p lilyco-switch -- help
+cargo run -p lilyco-switch -- list                      # 汇总所有工具账号
+cargo run -p lilyco-switch -- workbuddy cn              # CN 版终端 QR
+cargo run -p lilyco-switch -- qoder global              # Qoder 国际版 PKCE 终端 QR
+cargo run -p lilyco-switch -- doubao work --fresh       # CDP 登录豆包第二账号
+cargo run -p lilyco-switch -- doubao-client work         # 豆包客户端 QR 登录（passport API）
+cargo run -p lilyco-switch -- models                     # 列所有工具模型
+cargo run -p lilyco-switch -- gateway start              # 启动豆包多模型网关（OpenAI 兼容）
 ```
 
 ## 通道说明
