@@ -126,6 +126,24 @@ pub struct DeviceSession {
     pub verification_uri: String,
 }
 
+/// 统一登录会话：区分 API-state（state 轮询）与 PKCE（nonce+verifier 轮询）。
+/// CLI 一轮 match 处理两种通道，禁止把 verifier 塞进 state 字符串造成类型擦除。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LoginSession {
+    Api(AuthSession),
+    Device(DeviceSession),
+}
+
+impl LoginSession {
+    pub fn verification_uri(&self) -> &str {
+        match self { LoginSession::Api(s) => &s.verification_uri, LoginSession::Device(s) => &s.verification_uri }
+    }
+    pub fn login_id(&self) -> &str {
+        match self { LoginSession::Api(s) => &s.login_id, LoginSession::Device(s) => &s.login_id }
+    }
+    pub fn expires_in(&self) -> i64 { 600 }
+}
+
 /// 登录结果账号摘要（≤4 字段）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountMeta {

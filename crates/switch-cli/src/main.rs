@@ -64,7 +64,9 @@ fn login(tool_raw: &str, arg2: Option<&str>, rest: &[String]) -> Result<(), swit
             return delegate_lwebai(&lwebai_args);
         }
         LoginKind::LocalCallback => return Err(switch_core::SwitchError::Precondition(
-            "Trae 需要本机 Trae 客户端的 icube 设备私钥；请在装有 Trae 的机器上用 BuddySwitch GUI 登录。".into()
+            "Trae 登录需要本机已安装并登录 Trae 客户端（其 globalStorage/storage.json 内含 icube RSA 私钥信封，\
+             授权 URL 的 device_id 必须与之同源）。本机未检测到该凭证；请在装有 Trae 的机器上\
+             用 BuddySwitch GUI 登录 Trae，或提供 Trae 客户端安装后重试。".into()
         )),
         _ => {}
     }
@@ -73,16 +75,16 @@ fn login(tool_raw: &str, arg2: Option<&str>, rest: &[String]) -> Result<(), swit
     println!("🔐 lilyco-switch · {} {} 终端扫码登录", tool.display(), realm.as_str());
     let session = switch_protocol::start(tool, realm)?;
     println!("\n📱 请用手机扫下面的二维码（终端直出）：\n");
-    render(&session.verification_uri, io::stdout(), 2)?;
-    println!("\n   授权链接: {}", session.verification_uri);
-    println!("⏳ 等待扫码确认（最多 {}s）...\n", session.expires_in);
+    render(session.verification_uri(), io::stdout(), 2)?;
+    println!("\n   授权链接: {}", session.verification_uri());
+    println!("⏳ 等待扫码确认（最多 {}s）...\n", session.expires_in());
     let started = Instant::now();
     loop {
-        if started.elapsed() >= Duration::from_secs(session.expires_in as u64) {
-            return Err(switch_core::SwitchError::Timeout(session.login_id.clone()));
+        if started.elapsed() >= Duration::from_secs(session.expires_in() as u64) {
+            return Err(switch_core::SwitchError::Timeout(session.login_id().to_string()));
         }
         thread::sleep(Duration::from_millis(cfg.poll_interval_ms));
-        match switch_protocol::poll(tool, realm, &session.auth_state.0) {
+        match switch_protocol::poll(tool, realm, &session) {
             Ok(Some(meta)) => {
                 println!("\n✅ 登录成功！{} {} | UID: {} | 昵称: {}",
                     meta.tool.display(), meta.realm.as_str(), meta.uid, meta.nickname);

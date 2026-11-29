@@ -6,7 +6,7 @@ use rand_core::RngCore;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 use switch_core::{
-    AccountMeta, AuthSession, AuthState, DeviceSession, Realm, Result, SwitchError, Tool,
+    AccountMeta, AuthSession, AuthState, DeviceSession, LoginSession, Realm, Result, SwitchError, Tool,
 };
 
 const WB_UA: &str = "WorkBuddy/5.5.6";
@@ -157,25 +157,54 @@ pub fn qoder_start(realm: Realm, machine_id: &str) -> Result<DeviceSession> {
     })
 }
 
-/// Qoder 轮询设备令牌（实际端点需真机确认；此处按上游源码还原）。
+/// Qoder 轮询设备令牌（严格对齐上游：端点 /api/v1/deviceToken/poll，
+/// token 字段 token|device_token，202/404/无 token 均视为 pending）。
 pub fn qoder_poll(realm: Realm, s: &DeviceSession) -> Result<Option<AccountMeta>> {
     let spec = qoder_spec(realm);
     let url = format!(
-        "{}/api/v1/oauth/device/token?nonce={}&verifier={}&challenge_method=S256",
+        "{}/api/v1/deviceToken/poll?nonce={}&verifier={}&challenge_method=S256",
         spec.openapi_base, s.nonce, s.verifier
     );
-    let resp = get_json(&url, spec.user_agent)?;
-    let code = resp.get("code").and_then(Value::as_i64).unwrap_or(-1);
-    if code != 0 && code != 200 { return Ok(None); }
-    let data = resp.get("data").cloned().unwrap_or_else(|| json!({}));
-    if data.get("accessToken").and_then(Value::as_str).unwrap_or("").is_empty() {
-        return Ok(None);
+    let resp = match ureq::get(&url)
+        .header("User-Agent", spec.user_agent)
+        .header("Accept", "application/json, text/plain, */*")
+        .call()
+    {
+        Ok(r) => r,
+        // 202/404 = 用户尚未授权；ureq3 将 4xx 转成 StatusCode(u16)。
+        Err(ureq::Error::StatusCode(code @ (202 | 404))) => {
+            let _ = code;
+            return Ok(None);
+        }
+        Err(ureq::Error::StatusCode(code)) => return Err(SwitchError::Network(format!(
+            "Qoder 轮询 HTTP {code}"
+        ))),
+        Err(e) => return Err(SwitchError::Network(format!("Qoder 轮询: {e}"))),
+    };
+    let data: Value = resp.into_body().read_json()
+        .map_err(|e| SwitchError::InvalidAuth(format!("Qoder 轮询响应非 JSON: {e}")))?;
+    let token = data.get("token").or_else(|| data.get("device_token"))
+        .and_then(Value::as_str).unwrap_or("");
+    if token.is_empty() { return Ok(None); } // 2xx 无 token 仍 pending
+    // 拉身份：GET /api/v1/userinfo，Bearer token，字段 id/name
+    let acc = ureq::get(&format!("{}/api/v1/userinfo", spec.openapi_base))
+        .header("User-Agent", spec.user_agent)
+        .header("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| SwitchError::Network(format!("Qoder userinfo: {e}")))?;
+    let a: Value = acc.into_body().read_json()
+        .map_err(|e| SwitchError::InvalidAuth(format!("Qoder userinfo 非 JSON: {e}")))?;
+    let uid = a.get("id").map(|v| match v {
+        Value::String(t) => t.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => String::new(),
+    }).unwrap_or_default();
+    if uid.is_empty() {
+        return Err(SwitchError::InvalidAuth("Qoder userinfo 缺少 id，已拒绝写入".to_string()));
     }
-    let acc = get_json(&format!("{}/api/v1/userinfo", spec.openapi_base), spec.user_agent)?;
-    let a = acc.get("data").cloned().unwrap_or_else(|| json!({}));
     Ok(Some(AccountMeta {
-        uid: a.get("uid").or_else(|| a.get("id")).and_then(Value::as_str).unwrap_or("").to_string(),
-        nickname: a.get("nickname").or_else(|| a.get("name")).and_then(Value::as_str).unwrap_or("").to_string(),
+        uid,
+        nickname: a.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string(),
         tool: Tool::Qoder,
         realm,
     }))
@@ -185,19 +214,11 @@ pub fn qoder_poll(realm: Realm, s: &DeviceSession) -> Result<Option<AccountMeta>
 // 统一入口：按 Tool 分派（CDP/Trae 返回明确的前置条件错误）
 // ---------------------------------------------------------------------------
 
-/// 统一的 start：返回待渲染的授权 URI。CDP/Trae 走不到这里。
-pub fn start(tool: Tool, realm: Realm) -> Result<AuthSession> {
+/// 统一的 start：返回待渲染的授权 URI（含完整轮询凭证）。CDP/Trae 走不到这里。
+pub fn start(tool: Tool, realm: Realm) -> Result<LoginSession> {
     match tool {
-        Tool::WorkBuddy => workbuddy_start(realm),
-        Tool::Qoder => {
-            let s = qoder_start(realm, &default_machine_id())?;
-            Ok(AuthSession {
-                login_id: s.login_id,
-                auth_state: AuthState(s.nonce),
-                verification_uri: s.verification_uri,
-                expires_in: 600,
-            })
-        }
+        Tool::WorkBuddy => Ok(LoginSession::Api(workbuddy_start(realm)?)),
+        Tool::Qoder => Ok(LoginSession::Device(qoder_start(realm, &default_machine_id())?)),
         Tool::Trae => Err(SwitchError::Precondition(
             "Trae 需要本地设备私钥（icube identity），须在装有 Trae 客户端的机器上走 OAuth；\
              本终端 POC 仅支持 API-state / PKCE 设备流。".to_string(),
@@ -209,11 +230,12 @@ pub fn start(tool: Tool, realm: Realm) -> Result<AuthSession> {
     }
 }
 
-/// 统一轮询。
-pub fn poll(tool: Tool, realm: Realm, state: &str) -> Result<Option<AccountMeta>> {
-    match tool {
-        Tool::WorkBuddy => workbuddy_poll(realm, state),
-        _ => Err(SwitchError::Precondition("该工具请走专用登录流程".to_string())),
+/// 统一轮询：按会话类型分派，凭证不丢失。
+pub fn poll(tool: Tool, realm: Realm, session: &LoginSession) -> Result<Option<AccountMeta>> {
+    match (tool, session) {
+        (Tool::WorkBuddy, LoginSession::Api(s)) => workbuddy_poll(realm, &s.auth_state.0),
+        (Tool::Qoder, LoginSession::Device(s)) => qoder_poll(realm, s),
+        _ => Err(SwitchError::Precondition("工具与会话类型不匹配".to_string())),
     }
 }
 

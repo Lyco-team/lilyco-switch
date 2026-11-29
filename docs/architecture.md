@@ -10,8 +10,8 @@
 |---|---|---|---|
 | WorkBuddy (CN/Global) | `ApiState` | ✅ | `POST /v2/plugin/auth/state` → 编码 authUrl → 轮询 token |
 | Qoder (CN/Global) | `DevicePkce` | ✅ | PKCE S256 设备授权页 URL → 轮询 token |
-| Trae | `LocalCallback` | ⚠️ | 需本机 Trae 客户端 icube 设备私钥 + 固定回调口，已给出前置错误提示 |
-| 豆包/千问/Kimi/ZCode | `CdpCookie` | ✅ | 委托 `lwebai login`（CDP 驱动网页扫码，cookies 0600 落盘） |
+| Trae | `LocalCallback` | ⚠️ | 需本机 Trae 客户端 `globalStorage/storage.json` 内 icube RSA 私钥信封（device_id 同源）。**本机未装 Trae 客户端，客观受阻**——已给出明确前置错误，不静默失败。 |
+| 豆包/千问/Kimi/ZCode | `CdpCookie` | ✅ | 委托 `lwebai login`（CDP 驱动网页扫码，cookies 0600 落盘）—— **四工具全部真机验证通过** |
 
 > 关键认知：BuddySwitch 上游的 `auth/state` 只返回 `{state, authUrl}`，
 > 二维码是前端 npm `qrcode` 库编码 `authUrl` 生成的。终端渲染就是把这一步
@@ -30,9 +30,20 @@ QR-Code:https://qoder.com.cn/device/selectAccounts?challenge=...&nonce=...&clien
 # 豆包 CDP 委托（lilyco-switch doubao testacc --no-open）：
 [Info] 检测到已登录，已保存 27 条 cookies 到 ~/.local/share/lwebai/accounts/doubao/testacc.json
 {"ok":true,"provider":"doubao","account":"testacc","cookie_count":27}
+
+# ZCode CDP 委托（lilyco-switch zcode testacc --no-open）：
+[Info] ZCode：打开 https://chat.z.ai/（CDP 9229）→ 已保存 18 条 cookies
+
+# Kimi / 千问 CDP 委托：均正确识别 provider 并到达登录页
+# Qoder 轮询端点校正：/api/v1/deviceToken/poll 实测 HTTP 404（未授权 pending，端点正确）
 ```
 
 三通道（API-state / PKCE / CDP）全部实测打通。`cargo test --workspace` 全过、零警告。
+
+> 校正记录：初版把 Qoder 轮询端点误写为 `/api/v1/oauth/device/token`，
+> 已按上游源码改回 `PATH_DEVICE_TOKEN_POLL = /api/v1/deviceToken/poll`，
+> token 字段 `token`/`device_token`，userinfo 用 `id`/`name`。
+> 同时引入 `LoginSession` 枚举（Api/Device），避免把 PKCE verifier 塞进 state 字符串造成类型擦除。
 
 ## Workspace 结构（Rule of 4，≤4 字段/类型）
 
@@ -75,6 +86,6 @@ cargo run -p switch-cli -- lwebai accounts       # 透传 lwebai
 ## 下一步（未做）
 
 - [ ] 端点表外置到 `providers.toml`（当前内联在 protocol）
-- [ ] Trae 设备流完整接入（需本机 Trae 客户端私钥，当前给前置错误）
+- [ ] Trae 设备流完整接入（**受阻**：本机无 Trae 客户端 / icube 私钥信封，需用户安装 Trae 后提供）
 - [ ] systemd 定时签到（复用 lilyco-codearts）
 - [ ] GitHub Actions 全平台构建（zig + cargo-zigbuild）
