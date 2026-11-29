@@ -303,7 +303,13 @@ pub fn doubao_qr_start() -> Result<DoubaoQrSession> {
 
 pub fn doubao_qr_start_with(cfg: DoubaoClientConfig) -> Result<DoubaoQrSession> {
     let agent = doubao_agent(&cfg.user_agent);
-    // 1) 访问登录页收集基础 cookie
+    // 1) 访问首页收集 ttwid —— 关键：豆包首页 302（TLB 网关），必须跟随重定向
+    // 才能拿到 ttwid。没有 ttwid，手机扫码状态无法与 check_qrconnect 的 token
+    // 关联 → 轮询永远 new → 超时（真机"扫码成功却无提示"的根因）。
+    // ureq 默认跟随重定向，访问根路径即可（Python 参考实现同款）。
+    agent.get(&format!("{}/", cfg.base)).call()
+        .map_err(|e| SwitchError::Network(format!("豆包首页: {e}")))?;
+    // 再访问登录页补充 cookie（csrf 等）
     agent.get(&format!("{}/chat/login", cfg.base)).call()
         .map_err(|e| SwitchError::Network(format!("豆包登录页: {e}")))?;
     // 2) csrf token
@@ -405,6 +411,10 @@ pub fn doubao_qr_poll(s: &DoubaoQrSession) -> Result<Option<String>> {
     };
     let body: Value = resp.into_body().read_json()
         .map_err(|e| SwitchError::InvalidAuth(format!("豆包 check 非 JSON: {e}")))?;
+    // 调试开关：LILYCO_DEBUG=1 时打印原始响应，用于真机排查扫码不成功问题
+    if std::env::var_os("LILYCO_DEBUG").is_some() {
+        eprintln!("[DEBUG check_qrconnect] {}", serde_json::to_string(&body).unwrap_or_default());
+    }
     match parse_check_response(&body) {
         QrConnectState::Pending | QrConnectState::Expired => Ok(None),
         QrConnectState::Confirmed(redirect) => {
@@ -422,6 +432,9 @@ pub fn doubao_qr_poll(s: &DoubaoQrSession) -> Result<Option<String>> {
                     .map_err(|e| SwitchError::Network(format!("豆包 redirect: {e}")))?;
             }
             let cookie = export_cookies(&s.agent);
+            if std::env::var_os("LILYCO_DEBUG").is_some() {
+                eprintln!("[DEBUG confirmed cookies] {cookie}");
+            }
             if !cookie.contains("sessionid=") {
                 return Err(SwitchError::InvalidAuth(
                     "豆包 confirmed 但 cookie 中缺 sessionid（可能 redirect 未携带登录态）".to_string()

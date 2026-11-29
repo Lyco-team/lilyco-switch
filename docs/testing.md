@@ -91,6 +91,17 @@ sessionid=7466c4a7a058ad55... cookies=28
 能力描述（文档/表格/PPT/飞书/浏览器 agent），普通豆包是 Seed 自述，可区分。
 8 个 conversation_id 全不同 → 证明每次切换真正发起独立请求。
 
+## 登录前提（重要）
+
+- 豆包客户端 QR 登录**必须由手机豆包 App 扫码**（Linux 本机没有豆包 App，
+  无法自扫）。终端会渲染二维码，用手机扫屏幕上的码并在手机确认。
+- doubao2api 的 `/v1/session/qr-login` 是**全局单例**：CLI 和 admin 页
+  （http://127.0.0.1:9090/admin 的"生成二维码"按钮）共用它。若同时操作，
+  后 POST 的一方会 `cancel()` 掉前一方的登录，表现为"登录失败: 已取消"。
+  因此 CLI 登录期间**不要碰 admin 页**。
+- 登录成功后 cookie 注入 doubao2api 的 browser（BuddySwitch 模式：cookie
+  留在服务端，CLI 不落盘），随后 `lilyco-switch gateway models` 可用。
+
 ## 本次修复（测试 + 真机驱动的真实 bug）
 
 1. mock server 死锁（阻塞 `incoming()`）→ 改 nonblocking + poll。
@@ -103,3 +114,32 @@ sessionid=7466c4a7a058ad55... cookies=28
    Set-Cookie 或 redirect 补充；导出后校验 sessionid 存在否则明确报错。
    回归测试 `doubao_client_confirmed_no_redirect_with_cookie` +
    `parse_check_confirmed_without_redirect_is_success` 覆盖。
+
+## v0.1.2 真机排查（关键根因）
+
+CLI 改为委托 doubao2api `/v1/session/qr-login`（BuddySwitch 模式：QR 登录
+外包给 doubao2api，cookie 留在它服务端）。真机反复"扫码成功却卡在 scanned"
+经日志抓取定位到三个真实原因：
+
+1. **缺 ttwid（根因）**：`doubao2api/qr_login.py::_get_csrf_token` 访问首页
+   `https://www.doubao.com/` 时服务端返回 302（TLB 网关），参考实现的
+   `_http_get` 默认不跟随重定向 → 拿不到 `ttwid`。无 ttwid 时手机扫码状态
+   无法与 check_qrconnect 的 token 关联 → 轮询永远 `new`。
+   **修复**：首页请求 `follow_redirects=True`（已同步到 switch-protocol
+   自实现的 `doubao_qr_start_with`：先访问根路径拿 ttwid）。
+   修复后真机 check 从 `new` 推进到 `scanned`（实测确认）。
+
+2. **单例冲突**：CLI 与 admin 页"生成二维码"共用 doubao2api 全局登录实例，
+   后 POST 会 cancel 前一个 → "登录失败: 已取消"。登录期间不要碰 admin 页。
+
+3. **豆包风控 MFA（最终卡点，非代码 bug）**：手机点确认后 check 返回
+   `error_code=2046 / account_flow=verify / verify_reason=ato`，
+   "为保证账号安全，暂不支持此操作"——这是豆包的风控拦截，doubao2api
+   原版遇 2046 也只 `continue`，状态永远停在 `scanned`、CLI 无限转圈。
+   **修复**：`_poll_qr_connect` 识别 2046/verify/风控文案 → 设 ERROR +
+   明确 error；CLI 的 `failed` 分支显示
+   "登录失败: 豆包风控拦截：请在手机完成身份验证，或换网络/稍后重试
+   (error_code=2046)"。mock 端到端验证通过（CLI 不再转圈，明确报错）。
+
+注：doubao2api 的 Python 修复在外部目录，不属于本仓 git；本仓同步了
+switch-protocol 的 ttwid 修复 + CLI 委托实现 + 文档。

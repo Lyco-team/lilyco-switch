@@ -28,6 +28,8 @@ fn load_config() -> Config {
 }
 
 /// 保存客户端 cookie 文件（unix 上 0600，其他平台仅写文件）。
+/// 保留给手动导入 cookie 的场景；标准 QR 登录后 cookie 留在 doubao2api 服务端。
+#[allow(dead_code)]
 fn save_client_cookie(dir: &std::path::Path, account: &str, cookie: &str) -> Result<PathBuf, switch_core::SwitchError> {
     std::fs::create_dir_all(dir)
         .map_err(|e| switch_core::SwitchError::Config(format!("创建账号目录: {e}")))?;
@@ -200,31 +202,107 @@ fn find_lwebai() -> Option<PathBuf> {
 
 /// 豆包客户端 QR 登录（passport API，非网页 CDP）。
 /// 二维码 URL → 终端渲染 → 轮询 cookies → 0600 落盘，供 doubao2api 网关使用。
-fn doubao_client_login(account: Option<&str>) -> Result<(), switch_core::SwitchError> {
-    let account = account.unwrap_or("default");
-    println!("🔐 豆包客户端 QR 登录（passport API，客户端通道）\n");
-    let session = switch_protocol::doubao_qr_start()?;
-    println!("📱 请用豆包 App 扫下面的二维码：\n");
-    render(&session.verification_uri, io::stdout(), 2)?;
-    println!("\n   授权链接: {}", session.verification_uri);
-    println!("⏳ 等待扫码确认（最多 180s）...\n");
-    let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(180) {
-        thread::sleep(Duration::from_millis(1500));
-        match switch_protocol::doubao_qr_poll(&session) {
-            Ok(Some(cookie)) => {
-                let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-                let dir = PathBuf::from(&home).join(".local/share/lilyco-switch/doubao-client");
-                let path = save_client_cookie(&dir, account, &cookie)?;
-                println!("\n✅ 登录成功！cookie 已保存（0600）: {}", path.display());
-                println!("   用 `lilyco-switch gateway start` 启动多模型网关");
-                return Ok(());
-            }
-            Ok(None) => { print!("."); io::stdout().flush().ok(); }
-            Err(e) => eprintln!("\n⚠️  轮询出错（继续重试）: {e}"),
+/// doubao2api 本机服务地址（BuddySwitch 模式：QR 登录委托给它，cookie 留在它服务端）。
+const D2A_BASE: &str = "http://127.0.0.1:9090";
+
+fn d2a_home() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+    PathBuf::from(&home).join(".local/share/lilyco-doubao/doubao2api-main")
+}
+
+/// 确保 doubao2api 在 9090 运行；未运行则后台拉起（复用 gateway start 的部署）。
+fn d2a_ensure_running() -> Result<(), switch_core::SwitchError> {
+    if ureq::get(&format!("{D2A_BASE}/health")).call().is_ok() {
+        return Ok(());
+    }
+    let d2a = d2a_home();
+    let py = d2a.join(".venv/bin/python");
+    if !py.exists() {
+        return Err(switch_core::SwitchError::Precondition(
+            "未找到 doubao2api（~/.local/share/lilyco-doubao/doubao2api-main/.venv/bin/python）".into(),
+        ));
+    }
+    let log = std::fs::File::create("/tmp/opencode/doubao2api-cli.log")
+        .map_err(|e| switch_core::SwitchError::Config(format!("创建网关日志: {e}")))?;
+    let err = log.try_clone()
+        .map_err(|e| switch_core::SwitchError::Config(format!("克隆日志句柄: {e}")))?;
+    std::process::Command::new(py)
+        .arg("-m").arg("doubao2api")
+        .current_dir(&d2a)
+        .stdout(std::process::Stdio::from(log))
+        .stderr(std::process::Stdio::from(err))
+        .spawn()
+        .map_err(|e| switch_core::SwitchError::Network(format!("拉起 doubao2api 失败: {e}")))?;
+    // 等服务就绪（最多 20s）
+    for _ in 0..40 {
+        thread::sleep(Duration::from_millis(500));
+        if ureq::get(&format!("{D2A_BASE}/health")).call().is_ok() {
+            return Ok(());
         }
     }
-    Err(switch_core::SwitchError::Timeout(session.login_id))
+    Err(switch_core::SwitchError::Network(
+        "doubao2api 启动超时，查看 /tmp/opencode/doubao2api-cli.log".into(),
+    ))
+}
+
+/// 豆包客户端 QR 登录（BuddySwitch 模式：委托 doubao2api 的 /v1/session/qr-login）。
+/// doubao2api 内部完成 passport 扫码并把 cookie 注入自己的 browser，
+/// CLI 只负责渲染 QR + 轮询状态，不再自己实现 passport（避免真机 redirect 为空等差异）。
+fn doubao_client_login(_account: Option<&str>) -> Result<(), switch_core::SwitchError> {
+    println!("🔐 豆包客户端 QR 登录（委托 doubao2api，BuddySwitch 模式）\n");
+    d2a_ensure_running()?;
+
+    // 1) POST 发起登录，拿 base64 PNG QR
+    let resp = ureq::post(&format!("{D2A_BASE}/v1/session/qr-login"))
+        .send_empty()
+        .map_err(|e| switch_core::SwitchError::Network(format!("QR 登录请求失败: {e}")))?;
+    let body: serde_json::Value = resp.into_body().read_json()
+        .map_err(|e| switch_core::SwitchError::InvalidAuth(format!("QR 响应非 JSON: {e}")))?;
+    let b64 = body.get("qr_image_base64").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| switch_core::SwitchError::InvalidAuth(
+            format!("QR 响应缺 qr_image_base64: {body}")
+        ))?;
+    let png = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b64)
+        .map_err(|e| switch_core::SwitchError::Render(format!("QR base64 解码: {e}")))?;
+    let url = switch_qrterm::decode_png(&png)?;
+
+    println!("📱 请用豆包 App 扫下面的二维码：\n");
+    render(&url, io::stdout(), 2)?;
+    println!("\n   授权链接: {url}");
+    println!("⏳ 等待扫码确认（最多 180s）...\n");
+
+    // 2) 轮询状态。doubao2api 的 QRStatus.value：
+    // waiting_scan / scanned / confirmed / success / expired / failed
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(180) {
+        thread::sleep(Duration::from_millis(2000));
+        let poll: serde_json::Value = match ureq::get(&format!("{D2A_BASE}/v1/session/qr-login")).call() {
+            Ok(r) => r.into_body().read_json().unwrap_or_default(),
+            Err(e) => {
+                eprintln!("\n⚠️  轮询出错（继续重试）: {e}");
+                continue;
+            }
+        };
+        let status = poll.get("status").and_then(serde_json::Value::as_str).unwrap_or("");
+        match status {
+            "confirmed" | "success" => {
+                println!("\n\n✅ 登录成功！cookie 已注入 doubao2api（网关自动使用）");
+                println!("   用 `lilyco-switch gateway models` 查看可用模型");
+                if let Some(n) = poll.get("cookies_count") {
+                    println!("   已注入 {n} 条 cookie");
+                }
+                return Ok(());
+            }
+            "scanned" => { print!("\n   已扫码，请在手机确认..."); io::stdout().flush().ok(); }
+            "expired" => return Err(switch_core::SwitchError::Timeout("二维码已过期，请重试".into())),
+            "failed" => {
+                let err = poll.get("error").and_then(serde_json::Value::as_str).unwrap_or("未知错误");
+                return Err(switch_core::SwitchError::InvalidAuth(format!("登录失败: {err}")));
+            }
+            _ => { print!("."); io::stdout().flush().ok(); }
+        }
+    }
+    Err(switch_core::SwitchError::Timeout("QR 登录超时".into()))
 }
 
 /// 列出所有工具支持的模型（BuddySwitch 外部网关模型清单风格）。
@@ -261,13 +339,9 @@ fn gateway_command(action: Option<&str>, rest: &[String]) -> Result<(), switch_c
         "start" => {
             if !d2a.exists() { return Err(switch_core::SwitchError::Precondition(
                 "未找到 doubao2api（~/.local/share/lilyco-doubao/doubao2api-main）".into())); }
-            // 检查是否已有 cookie 落盘
-            let store = PathBuf::from(&home).join(".local/share/lilyco-switch/doubao-client");
-            let has_cookie = std::fs::read_dir(&store).ok().into_iter().flatten()
-                .any(|e| e.ok().map(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json")).unwrap_or(false));
             println!("🚀 启动豆包多模型网关（doubao2api，OpenAI 兼容）");
             println!("   端口 9090 · /v1/models · /v1/chat/completions");
-            if !has_cookie { println!("   ⚠️  尚无客户端 cookie，先跑 `lilyco-switch doubao-client`"); }
+            println!("   💡 若尚未登录，先跑 `lilyco-switch doubao-client` 扫码");
             let status = Command::new(d2a.join(".venv/bin/python"))
                 .arg("-m").arg("doubao2api").args(rest)
                 .current_dir(&d2a).status()
@@ -309,7 +383,7 @@ fn print_help() {
     }
     println!("\n  list                 列出所有工具的已登录账号");
     println!("  models [filter]      列出各工具支持的模型（豆包客户端含 deepseek/kimi/glm）");
-    println!("  doubao-client [账号] 豆包客户端 QR 登录（passport API，非网页 CDP）");
+    println!("  doubao-client [账号] 豆包客户端 QR 登录（委托 doubao2api，BuddySwitch 模式）");
     println!("  gateway start|status|models  豆包多模型网关（OpenAI 兼容，BuddySwitch 模式）");
     println!("  lwebai <args>        直接透传 lwebai 命令");
     println!("\n说明：");
