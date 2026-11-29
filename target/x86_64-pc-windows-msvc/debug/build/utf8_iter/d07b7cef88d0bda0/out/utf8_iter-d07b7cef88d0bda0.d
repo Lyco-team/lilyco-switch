@@ -1,0 +1,11 @@
+/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/utf8_iter/d07b7cef88d0bda0/out/utf8_iter-d07b7cef88d0bda0.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/basic.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/handler.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/indices.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/macros.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/report.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/str.rs
+
+/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/utf8_iter/d07b7cef88d0bda0/out/libutf8_iter-d07b7cef88d0bda0.rmeta: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/basic.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/handler.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/indices.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/macros.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/report.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/str.rs
+
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/lib.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/basic.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/handler.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/indices.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/macros.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/report.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/utf8_iter-1.1.0/src/str.rs:

@@ -27,10 +27,8 @@ fn load_config() -> Config {
         .unwrap_or(Config { poll_interval_ms: 2000 })
 }
 
-/// 保存客户端 cookie 到 0600 文件（纯函数，可单测）。
-#[cfg(unix)]
+/// 保存客户端 cookie 文件（unix 上 0600，其他平台仅写文件）。
 fn save_client_cookie(dir: &std::path::Path, account: &str, cookie: &str) -> Result<PathBuf, switch_core::SwitchError> {
-    use std::os::unix::fs::PermissionsExt;
     std::fs::create_dir_all(dir)
         .map_err(|e| switch_core::SwitchError::Config(format!("创建账号目录: {e}")))?;
     let path = dir.join(format!("{account}.json"));
@@ -41,8 +39,11 @@ fn save_client_cookie(dir: &std::path::Path, account: &str, cookie: &str) -> Res
     });
     std::fs::write(&path, serde_json::to_string_pretty(&body).unwrap())
         .map_err(|e| switch_core::SwitchError::Config(format!("写账号: {e}")))?;
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
-        .map_err(|e| switch_core::SwitchError::Config(format!("设权限: {e}")))?;
+    #[cfg(unix)] {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| switch_core::SwitchError::Config(format!("设权限: {e}")))?;
+    }
     Ok(path)
 }
 

@@ -1,0 +1,11 @@
+/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/url/2c314fd898c047b5/out/url-2c314fd898c047b5.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/host.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/origin.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/parser.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/path_segments.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/slicing.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/quirks.rs
+
+/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/url/2c314fd898c047b5/out/liburl-2c314fd898c047b5.rmeta: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/host.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/origin.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/parser.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/path_segments.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/slicing.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/quirks.rs
+
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/lib.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/host.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/origin.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/parser.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/path_segments.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/slicing.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/url-2.5.9/src/quirks.rs:

@@ -1,0 +1,10 @@
+/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/zeroize/023580c4d8e9924c/out/zeroize-023580c4d8e9924c.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/x86.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/barrier.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/bulk.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/stack.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/../README.md
+
+/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/zeroize/023580c4d8e9924c/out/libzeroize-023580c4d8e9924c.rmeta: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/x86.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/barrier.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/bulk.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/stack.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/../README.md
+
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/lib.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/x86.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/barrier.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/bulk.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/stack.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/zeroize-1.9.2/src/../README.md:
