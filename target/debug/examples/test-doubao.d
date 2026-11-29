@@ -1,1 +1,0 @@
-/home/lilyco/lilyco-switch/target/debug/examples/test-doubao: /home/lilyco/lilyco-switch/crates/switch-cli/examples/test-doubao.rs /home/lilyco/lilyco-switch/crates/switch-core/src/lib.rs /home/lilyco/lilyco-switch/crates/switch-protocol/src/lib.rs /home/lilyco/lilyco-switch/crates/switch-qrterm/src/lib.rs

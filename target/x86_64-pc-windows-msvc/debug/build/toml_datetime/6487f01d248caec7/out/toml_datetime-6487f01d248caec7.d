@@ -1,8 +1,0 @@
-/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/toml_datetime/6487f01d248caec7/out/toml_datetime-6487f01d248caec7.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs
-
-/home/lilyco/lilyco-switch/target/x86_64-pc-windows-msvc/debug/build/toml_datetime/6487f01d248caec7/out/libtoml_datetime-6487f01d248caec7.rmeta: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs
-
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs:

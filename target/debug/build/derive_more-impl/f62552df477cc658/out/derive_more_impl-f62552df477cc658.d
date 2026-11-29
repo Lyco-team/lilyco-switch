@@ -1,9 +1,0 @@
-/home/lilyco/lilyco-switch/target/debug/build/derive_more-impl/f62552df477cc658/out/derive_more_impl-f62552df477cc658.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/utils.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/is_variant.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/../README.md /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/../doc/is_variant.md
-
-/home/lilyco/lilyco-switch/target/debug/build/derive_more-impl/f62552df477cc658/out/libderive_more_impl-f62552df477cc658.so: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/utils.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/is_variant.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/../README.md /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/../doc/is_variant.md
-
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/lib.rs:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/utils.rs:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/is_variant.rs:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/../README.md:
-/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/derive_more-impl-2.1.1/src/../doc/is_variant.md:
