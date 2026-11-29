@@ -1,0 +1,16 @@
+[package]
+name = "switch-qrterm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "终端二维码渲染与解码：qrcode ASCII/半块输出 + rqrr 解码 passport PNG"
+repository = "https://github.com/Lyco-team/lilyco-switch"
+keywords = ["cli", "qrcode", "terminal"]
+categories = ["command-line-interface"]
+
+[dependencies]
+qrcode = { workspace = true }
+crossterm = { workspace = true }
+switch-core = { path = "../switch-core", version = "0.1.0" }
+rqrr = { version = "0.11" }
+image = { version = "0.25", default-features = false, features = ["png"] }

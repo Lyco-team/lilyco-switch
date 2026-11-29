@@ -9,10 +9,14 @@
 ## 安装
 
 ```bash
-cargo binstall lilyco-switch                       # 预编译二进制（需 Release 资产）
+cargo install lilyco-switch                        # 从 crates.io 源码安装
+cargo binstall lilyco-switch                       # 预编译二进制（推荐，需 Release 资产）
 cargo binstall --manifest-path crates/switch-cli/Cargo.toml lilyco-switch  # 本地 manifest
-cargo install --path crates/switch-cli
 ```
+
+crates.io 已发布 4 个 crate：`lilyco-switch`（CLI）、`switch-protocol`、`switch-qrterm`、`switch-core`，均 v0.1.0 / MIT OR Apache-2.0。
+发布时注意：workspace 内 crate 的 path 依赖必须同时声明 `version = "0.1.0"`，
+且 `cargo publish` 需 `--registry crates-io` 绕过本机 mirror 替换。
 
 发布流程：仓库 `Lyco-team/lilyco-switch`，push `v*` tag 触发
 `.github/workflows/release.yml`，构建 6 target 并上传 `lilyco-switch-{target}.tgz`

@@ -1,0 +1,7 @@
+{
+  "git": {
+    "sha1": "a76c152ae8e0ba47c587b1a87286eea674ed2b09",
+    "dirty": true
+  },
+  "path_in_vcs": "crates/switch-qrterm"
+}
