@@ -9,8 +9,8 @@ keywords = ["cli", "authentication", "oauth"]
 categories = ["command-line-interface", "authentication"]
 
 [dependencies]
-switch-core = { path = "../switch-core", version = "0.1.1" }
-switch-qrterm = { path = "../switch-qrterm", version = "0.1.1" }
+switch-core = { path = "../switch-core", version = "0.1.2" }
+switch-qrterm = { path = "../switch-qrterm", version = "0.1.2" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ureq = { workspace = true }
