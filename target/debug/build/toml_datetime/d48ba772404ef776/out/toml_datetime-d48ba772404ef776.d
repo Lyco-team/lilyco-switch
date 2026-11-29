@@ -1,0 +1,10 @@
+/home/lilyco/lilyco-switch/target/debug/build/toml_datetime/d48ba772404ef776/out/toml_datetime-d48ba772404ef776.d: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs
+
+/home/lilyco/lilyco-switch/target/debug/build/toml_datetime/d48ba772404ef776/out/libtoml_datetime-d48ba772404ef776.rlib: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs
+
+/home/lilyco/lilyco-switch/target/debug/build/toml_datetime/d48ba772404ef776/out/libtoml_datetime-d48ba772404ef776.rmeta: /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs /home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs
+
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/lib.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/datetime.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/de.rs:
+/home/lilyco/.cargo/registry/src/mirrors.bfsu.edu.cn-eb00624c53167367/toml_datetime-1.1.3+spec-1.1.0/src/ser.rs:

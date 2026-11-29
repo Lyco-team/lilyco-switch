@@ -1,0 +1,5 @@
+# lilyco-switch 供应商配置（配置外置，改这里不动代码）
+# 轮询间隔（毫秒）
+poll_interval_ms = 2000
+# 最长等待扫码时间（秒）
+max_wait_secs = 600

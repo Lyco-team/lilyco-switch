@@ -1,0 +1,10 @@
+[package]
+name = "switch-qrterm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+qrcode = { workspace = true }
+crossterm = { workspace = true }
+switch-core = { path = "../switch-core" }
