@@ -27,6 +27,46 @@ fn load_config() -> Config {
         .unwrap_or(Config { poll_interval_ms: 2000 })
 }
 
+/// 保存客户端 cookie 到 0600 文件（纯函数，可单测）。
+#[cfg(unix)]
+fn save_client_cookie(dir: &std::path::Path, account: &str, cookie: &str) -> Result<PathBuf, switch_core::SwitchError> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(dir)
+        .map_err(|e| switch_core::SwitchError::Config(format!("创建账号目录: {e}")))?;
+    let path = dir.join(format!("{account}.json"));
+    let body = serde_json::json!({
+        "provider": "doubao", "account": account,
+        "cookie": cookie, "saved_at": std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),
+    });
+    std::fs::write(&path, serde_json::to_string_pretty(&body).unwrap())
+        .map_err(|e| switch_core::SwitchError::Config(format!("写账号: {e}")))?;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| switch_core::SwitchError::Config(format!("设权限: {e}")))?;
+    Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    fn client_cookie_saved_with_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("lilyco-switch-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = save_client_cookie(&dir, "unit", "sessionid=abc; ttwid=xyz").unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "cookie 文件必须 0600，实际 {:o}", mode);
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v["provider"], "doubao");
+        assert_eq!(v["account"], "unit");
+        assert_eq!(v["cookie"], "sessionid=abc; ttwid=xyz");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("❌ {e}");
@@ -174,17 +214,7 @@ fn doubao_client_login(account: Option<&str>) -> Result<(), switch_core::SwitchE
             Ok(Some(cookie)) => {
                 let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
                 let dir = PathBuf::from(&home).join(".local/share/lilyco-switch/doubao-client");
-                std::fs::create_dir_all(&dir)
-                    .map_err(|e| switch_core::SwitchError::Config(format!("创建账号目录: {e}")))?;
-                let path = dir.join(format!("{account}.json"));
-                let body = serde_json::json!({
-                    "provider": "doubao", "account": account,
-                    "cookie": cookie, "saved_at": std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),
-                });
-                std::fs::write(&path, serde_json::to_string_pretty(&body).unwrap())
-                    .map_err(|e| switch_core::SwitchError::Config(format!("写账号: {e}")))?;
-                #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)); }
+                let path = save_client_cookie(&dir, account, &cookie)?;
                 println!("\n✅ 登录成功！cookie 已保存（0600）: {}", path.display());
                 println!("   用 `lilyco-switch gateway start` 启动多模型网关");
                 return Ok(());

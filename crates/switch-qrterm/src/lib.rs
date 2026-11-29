@@ -77,6 +77,24 @@ pub fn render_compact<W: Write>(url: &str, mut w: W, opts: RenderOptions) -> Res
     Ok(width)
 }
 
+/// 把 URL 编码成二维码 PNG 字节（测试夹具 / 需要图片形式的场景）。
+/// 与 decode_png 组成闭环，便于不依赖外部文件做 QR 往返测试。
+pub fn encode_png(url: &str) -> Result<Vec<u8>> {
+    let matrix = matrix_of(url)?;
+    let width = matrix.len() as u32;
+    let mut img = image::GrayImage::new(width, width);
+    for (y, row) in matrix.iter().enumerate() {
+        for (x, &dark) in row.iter().enumerate() {
+            img.put_pixel(x as u32, y as u32, image::Luma([if dark { 0 } else { 255 }]));
+        }
+    }
+    let mut buf = Vec::new();
+    image::DynamicImage::ImageLuma8(img)
+        .write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)
+        .map_err(|e| SwitchError::Render(format!("QR PNG 编码失败: {e}")))?;
+    Ok(buf)
+}
+
 /// 从 PNG 字节解码二维码内容（豆包 passport 返回的是 base64 PNG）。
 /// qrcode 编码 + rqrr 解码双向闭环，license: rqrr=Apache-2.0, image=Apache-2.0/MIT。
 pub fn decode_png(png: &[u8]) -> Result<String> {

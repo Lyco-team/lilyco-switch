@@ -258,8 +258,28 @@ fn default_machine_id() -> String {
 const DOUBAO_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
     (KHTML, like Gecko) DoubaoDesktop/2.32.6 Chrome/147.0.7727.149 Safari/537.36";
 const DOUBAO_AID: &str = "497858";
+const DOUBAO_BASE: &str = "https://www.doubao.com";
 
-/// 豆包 QR 会话：token + csrf + QR URL + 持久化 agent（cookie jar）。
+/// 客户端 API 配置：可注入 base URL（测试用 mock server，生产用真实域名）。
+/// ≤4 字段，零信任：base 必须 https 或显式测试 http。
+#[derive(Debug, Clone)]
+pub struct DoubaoClientConfig {
+    pub base: String,
+    pub aid: String,
+    pub user_agent: String,
+}
+
+impl Default for DoubaoClientConfig {
+    fn default() -> Self {
+        Self {
+            base: DOUBAO_BASE.to_string(),
+            aid: DOUBAO_AID.to_string(),
+            user_agent: DOUBAO_UA.to_string(),
+        }
+    }
+}
+
+/// 豆包 QR 会话：token + csrf + QR URL + 持久化 agent + 配置（≤5，配置是引用不额外 IO）。
 #[derive(Debug, Clone)]
 pub struct DoubaoQrSession {
     pub login_id: String,
@@ -267,28 +287,28 @@ pub struct DoubaoQrSession {
     pub csrf: String,
     pub verification_uri: String,
     pub agent: ureq::Agent,
+    pub config: DoubaoClientConfig,
 }
 
-fn doubao_agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .user_agent(DOUBAO_UA)
-        .build()
-        .new_agent()
+fn doubao_agent(ua: &str) -> ureq::Agent {
+    ureq::Agent::config_builder().user_agent(ua).build().new_agent()
 }
 
 /// 豆包发起 QR 登录：csrf → get_qrcode，返回 QR 内容 URL（供终端渲染）。
 /// 复用 switch-qrterm 的 decode_png 把 passport 返回的 PNG 解成 URL。
+/// 生产调用 `doubao_qr_start()`；测试用 `doubao_qr_start_with(cfg)` 指向 mock。
 pub fn doubao_qr_start() -> Result<DoubaoQrSession> {
-    // ureq Agent 自动管理 cookie（csrf → qrcode → check 需同一会话）
-    let agent = doubao_agent();
+    doubao_qr_start_with(DoubaoClientConfig::default())
+}
 
+pub fn doubao_qr_start_with(cfg: DoubaoClientConfig) -> Result<DoubaoQrSession> {
+    let agent = doubao_agent(&cfg.user_agent);
     // 1) 访问登录页收集基础 cookie
-    agent.get("https://www.doubao.com/chat/login").call()
+    agent.get(&format!("{}/chat/login", cfg.base)).call()
         .map_err(|e| SwitchError::Network(format!("豆包登录页: {e}")))?;
-
     // 2) csrf token
     let csrf_resp = agent.get(&format!(
-        "https://www.doubao.com/passport/safe/csrf_token/?aid={DOUBAO_AID}"
+        "{}/passport/safe/csrf_token/?aid={}", cfg.base, cfg.aid
     )).header("Accept", "application/json").call()
         .map_err(|e| SwitchError::Network(format!("豆包 csrf: {e}")))?;
     let csrf_json: Value = csrf_resp.into_body().read_json()
@@ -298,20 +318,29 @@ pub fn doubao_qr_start() -> Result<DoubaoQrSession> {
     if csrf.is_empty() {
         return Err(SwitchError::InvalidAuth("豆包 csrf token 为空".to_string()));
     }
-
     // 3) get_qrcode → token + base64 PNG
-    let next = urlencode("https://www.doubao.com/chat/");
+    let next = urlencode(&format!("{}/chat/", cfg.base));
     let qr_resp = agent.get(&format!(
-        "https://www.doubao.com/passport/web/get_qrcode/?next={next}&aid={DOUBAO_AID}"
+        "{}/passport/web/get_qrcode/?next={next}&aid={}", cfg.base, cfg.aid
     ))
         .header("x-tt-passport-csrf-token", &csrf)
-        .header("Referer", "https://www.doubao.com/chat/login")
+        .header("Referer", &format!("{}/chat/login", cfg.base))
         .header("Accept", "application/json")
         .call()
         .map_err(|e| SwitchError::Network(format!("豆包 get_qrcode: {e}")))?;
     let qr_json: Value = qr_resp.into_body().read_json()
         .map_err(|e| SwitchError::InvalidAuth(format!("豆包 qrcode 非 JSON: {e}")))?;
-    let data = qr_json.get("data").cloned().unwrap_or_else(|| json!({}));
+    let (token, png) = parse_qrcode_response(&qr_json)?;
+    let verification_uri = switch_qrterm::decode_png(&png)?;
+    Ok(DoubaoQrSession {
+        login_id: format!("doubao_{}", uuid::Uuid::new_v4().simple()),
+        token, csrf, verification_uri, agent, config: cfg,
+    })
+}
+
+/// 纯解析：从 get_qrcode 响应提取 token + PNG 字节（无 IO，可单测）。
+fn parse_qrcode_response(resp: &Value) -> Result<(String, Vec<u8>)> {
+    let data = resp.get("data").cloned().unwrap_or_else(|| json!({}));
     let token = data.get("token").and_then(Value::as_str).unwrap_or("").to_string();
     if token.is_empty() {
         return Err(SwitchError::InvalidAuth("豆包 QR token 为空".to_string()));
@@ -320,22 +349,43 @@ pub fn doubao_qr_start() -> Result<DoubaoQrSession> {
     let b64 = qr_field.split(',').last().unwrap_or("");
     let png = base64::engine::general_purpose::STANDARD.decode(b64)
         .map_err(|e| SwitchError::Render(format!("豆包 QR base64 解码失败: {e}")))?;
-    // 用 rqrr 从 PNG 解出真实登录 URL
-    let verification_uri = switch_qrterm::decode_png(&png)?;
+    Ok((token, png))
+}
 
-    Ok(DoubaoQrSession {
-        login_id: format!("doubao_{}", uuid::Uuid::new_v4().simple()),
-        token, csrf, verification_uri, agent,
-    })
+/// 纯解析：check_qrconnect 响应 → 状态 + redirect_url（无 IO，可单测）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QrConnectState {
+    Pending,     // new / scanned / 非 JSON / error_code != 0
+    Confirmed(String), // redirect_url
+    Expired,     // description 含 expired/过期
+}
+
+fn parse_check_response(body: &Value) -> QrConnectState {
+    let d = body.get("data").cloned().unwrap_or_else(|| json!({}));
+    let code = d.get("error_code").and_then(Value::as_i64)
+        .or_else(|| body.get("error_code").and_then(Value::as_i64)).unwrap_or(-1);
+    let desc = d.get("description").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
+    if desc.contains("expired") || desc.contains("过期") {
+        return QrConnectState::Expired;
+    }
+    if code != 0 { return QrConnectState::Pending; }
+    match d.get("status").and_then(Value::as_str).unwrap_or("") {
+        "confirmed" => {
+            let redirect = d.get("redirect_url").and_then(Value::as_str).unwrap_or("");
+            if redirect.is_empty() { QrConnectState::Pending }
+            else { QrConnectState::Confirmed(redirect.to_string()) }
+        }
+        _ => QrConnectState::Pending, // new / scanned / 其它
+    }
 }
 
 /// 豆包轮询一次：check_qrconnect，new/waiting → None，confirmed → Some(cookie)。
 /// 返回值为 cookie 字符串（供 doubao2api / 客户端 API 使用）。
 pub fn doubao_qr_poll(s: &DoubaoQrSession) -> Result<Option<String>> {
-    let next = urlencode("https://www.doubao.com");
+    let next = urlencode(&s.config.base);
     let url = format!(
-        "https://www.doubao.com/passport/web/check_qrconnect/?next={next}&token={}&aid={DOUBAO_AID}",
-        s.token
+        "{}/passport/web/check_qrconnect/?next={next}&token={}&aid={}",
+        s.config.base, s.token, s.config.aid
     );
     let resp = match s.agent.get(&url)
         .header("x-tt-passport-csrf-token", &s.csrf)
@@ -348,24 +398,20 @@ pub fn doubao_qr_poll(s: &DoubaoQrSession) -> Result<Option<String>> {
     };
     let body: Value = resp.into_body().read_json()
         .map_err(|e| SwitchError::InvalidAuth(format!("豆包 check 非 JSON: {e}")))?;
-    let d = body.get("data").cloned().unwrap_or_else(|| json!({}));
-    let status = d.get("status").and_then(Value::as_str).unwrap_or("");
-    let code = d.get("error_code").and_then(Value::as_i64)
-        .or_else(|| body.get("error_code").and_then(Value::as_i64)).unwrap_or(-1);
-    if code != 0 { return Ok(None); }
-    match status {
-        "new" | "scanned" => Ok(None),
-        "confirmed" => {
-            let redirect = d.get("redirect_url").and_then(Value::as_str).unwrap_or("");
-            if redirect.is_empty() {
-                return Err(SwitchError::InvalidAuth("豆包 confirmed 但缺 redirect_url".to_string()));
-            }
-            // 跟随 redirect，ureq cookie jar 自动累积 sessionid
-            s.agent.get(redirect).call()
+    match parse_check_response(&body) {
+        QrConnectState::Pending | QrConnectState::Expired => Ok(None),
+        QrConnectState::Confirmed(redirect) => {
+            // 跟随 redirect，ureq cookie jar 自动累积 sessionid。
+            // 真实 API 返回绝对 URL，但兼容相对路径（拼接 base）。
+            let redirect_url = if redirect.starts_with("http://") || redirect.starts_with("https://") {
+                redirect
+            } else {
+                format!("{}{}", s.config.base, redirect)
+            };
+            s.agent.get(&redirect_url).call()
                 .map_err(|e| SwitchError::Network(format!("豆包 redirect: {e}")))?;
             Ok(Some(export_cookies(&s.agent)))
         }
-        _ => Ok(None),
     }
 }
 
@@ -390,6 +436,12 @@ fn export_cookies(agent: &ureq::Agent) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::thread;
+
+    // ---------- 既有测试 ----------
     #[test]
     fn pkce_is_valid() {
         let (v, c) = pkce_pair();
@@ -398,6 +450,7 @@ mod tests {
         assert!(!c.contains('='), "base64url 去 padding");
         assert_eq!(c.len(), 43);
     }
+
     #[test]
     fn qoder_urls_differ_by_realm() {
         let cn = qoder_start(Realm::Cn, "m1").unwrap();
@@ -406,5 +459,229 @@ mod tests {
         assert!(cn.verification_uri.contains("redirect_uri="));
         assert!(gl.verification_uri.contains("qoder.com/"));
         assert!(!gl.verification_uri.contains("redirect_uri="));
+    }
+
+    // ---------- 纯解析：check_qrconnect 全状态 ----------
+    #[test]
+    fn parse_check_pending_states() {
+        // new / scanned / 其它状态都是 pending
+        for status in ["new", "scanned", "", "unknown"] {
+            let body = json!({"data": {"status": status, "error_code": 0}});
+            assert_eq!(parse_check_response(&body), QrConnectState::Pending, "status={status}");
+        }
+        // error_code != 0 → pending（等待/未授权）
+        let body = json!({"data": {"status": "new", "error_code": 40001}});
+        assert_eq!(parse_check_response(&body), QrConnectState::Pending);
+    }
+
+    #[test]
+    fn parse_check_confirmed_with_redirect() {
+        let body = json!({"data": {
+            "status": "confirmed", "error_code": 0,
+            "redirect_url": "https://www.doubao.com/flow-account/callback?code=abc"
+        }});
+        assert_eq!(
+            parse_check_response(&body),
+            QrConnectState::Confirmed("https://www.doubao.com/flow-account/callback?code=abc".to_string())
+        );
+    }
+
+    #[test]
+    fn parse_check_confirmed_without_redirect_is_pending() {
+        // confirmed 但缺 redirect_url 不能当作成功（防无声失败）
+        let body = json!({"data": {"status": "confirmed", "error_code": 0}});
+        assert_eq!(parse_check_response(&body), QrConnectState::Pending);
+    }
+
+    #[test]
+    fn parse_check_expired_states() {
+        for desc in ["QRCode expired", "二维码已过期"] {
+            let body = json!({"data": {"status": "new", "error_code": 0, "description": desc}});
+            assert_eq!(parse_check_response(&body), QrConnectState::Expired, "desc={desc}");
+        }
+    }
+
+    // ---------- 纯解析：get_qrcode ----------
+    #[test]
+    fn parse_qrcode_response_ok() {
+        let png = switch_qrterm::encode_png("https://www.doubao.com/scan-login?token=abc").unwrap();
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+        let resp = json!({"data": {"token": "tok123", "qrcode": format!("data:image/png;base64,{b64}")}});
+        let (token, decoded_png) = parse_qrcode_response(&resp).unwrap();
+        assert_eq!(token, "tok123");
+        assert_eq!(decoded_png, png);
+        // 解码闭环：PNG → URL
+        let url = switch_qrterm::decode_png(&decoded_png).unwrap();
+        assert!(url.contains("token=abc"));
+    }
+
+    #[test]
+    fn parse_qrcode_response_missing_token_rejected() {
+        let resp = json!({"data": {"qrcode": "data:image/png;base64,AAAA"}});
+        assert!(parse_qrcode_response(&resp).is_err(), "缺 token 必须拒绝");
+    }
+
+    #[test]
+    fn parse_qrcode_response_bad_base64_rejected() {
+        let resp = json!({"data": {"token": "t", "qrcode": "data:image/png;base64,@@@notbase64"}});
+        assert!(parse_qrcode_response(&resp).is_err());
+    }
+
+    #[test]
+    fn urlencode_percent_encoding() {
+        assert_eq!(urlencode("https://a b/c"), "https%3A%2F%2Fa%20b%2Fc");
+        assert_eq!(urlencode("abc-_.~012"), "abc-_.~012"); // unreserved 不编码
+    }
+
+    // ---------- mock server：完整客户端 API 链路 ----------
+    /// 极简 mock HTTP server：按请求路径路由，返回自带状态序列。
+    fn spawn_mock(seq: Vec<Value>, redirect_cookie: &'static str) -> (String, mpsc::Sender<()>, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let base = format!("http://{addr}");
+        let (tx, rx) = mpsc::channel::<()>();
+        let handle = thread::spawn(move || {
+            let mut poll_index = 0usize;
+            loop {
+                if rx.try_recv().is_ok() { break; }
+                let mut stream = match listener.accept() {
+                    Ok((s, _)) => s,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(std::time::Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(_) => break,
+                };
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let path = req.split_whitespace().nth(1).unwrap_or("/");
+
+                let (status_line, body, extra) = if path.contains("/passport/safe/csrf_token/") {
+                    ("HTTP/1.1 200 OK", json!({"data": {"passport_csrf_token": "csrf-mock"}}).to_string(), "")
+                } else if path.contains("/passport/web/get_qrcode/") {
+                    let png = switch_qrterm::encode_png("https://www.doubao.com/scan-login?token=mocktoken").unwrap();
+                    let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+                    ("HTTP/1.1 200 OK", json!({"data": {
+                        "token": "mocktoken", "qrcode": format!("data:image/png;base64,{b64}")
+                    }}).to_string(), "")
+                } else if path.contains("/passport/web/check_qrconnect/") {
+                    let v = seq.get(poll_index).cloned().unwrap_or_else(|| json!({"data": {"status": "new", "error_code": 0}}));
+                    poll_index += 1;
+                    ("HTTP/1.1 200 OK", v.to_string(), "")
+                } else if path.contains("/callback") || path.contains("/flow-account") {
+                    // redirect：返回 Set-Cookie 让 agent 的 cookie jar 累积
+                    ("HTTP/1.1 200 OK", "ok".to_string(), redirect_cookie)
+                } else {
+                    ("HTTP/1.1 200 OK", "{}".to_string(), "")
+                };
+                let mut resp = format!(
+                    "{status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
+                    body.len()
+                );
+                if !extra.is_empty() {
+                    resp.push_str(&format!("Set-Cookie: {extra}\r\n"));
+                }
+                resp.push_str("\r\n");
+                resp.push_str(&body);
+                stream.write_all(resp.as_bytes()).ok();
+            }
+        });
+        (base, tx, handle)
+    }
+
+    #[test]
+    fn doubao_client_full_login_flow() {
+        // 模拟：用户已扫码 → 第一次 new → 第二次 confirmed
+        let seq = vec![
+            json!({"data": {"status": "new", "error_code": 0}}),
+            json!({"data": {
+                "status": "confirmed", "error_code": 0,
+                "redirect_url": "/callback?code=abc"
+            }}),
+        ];
+        let (base, tx, handle) = spawn_mock(seq, "sessionid=abc123; Path=/");
+        let cfg = DoubaoClientConfig {
+            base, aid: "497858".into(),
+            user_agent: DOUBAO_UA.into(),
+        };
+        // 1) start：拿 csrf + QR URL
+        let session = doubao_qr_start_with(cfg).expect("mock start 成功");
+        assert_eq!(session.csrf, "csrf-mock");
+        assert_eq!(session.token, "mocktoken");
+        assert!(session.verification_uri.contains("scan-login"), "QR URL: {}", session.verification_uri);
+        // 2) poll 第一次 → pending
+        assert_eq!(doubao_qr_poll(&session).unwrap(), None);
+        // 3) poll 第二次 → confirmed，返回 cookie
+        let cookie = doubao_qr_poll(&session).unwrap().expect("确认后拿到 cookie");
+        assert!(cookie.contains("sessionid=abc123"), "cookie: {cookie}");
+        tx.send(()).ok(); handle.join().ok();
+    }
+
+    #[test]
+    fn doubao_client_pending_then_expired() {
+        let seq = vec![
+            json!({"data": {"status": "scanned", "error_code": 0}}),
+            json!({"data": {"status": "new", "error_code": 0, "description": "QRCode expired"}}),
+        ];
+        let (base, tx, handle) = spawn_mock(seq, "sessionid=x; Path=/");
+        let cfg = DoubaoClientConfig { base, aid: "497858".into(), user_agent: DOUBAO_UA.into() };
+        let session = doubao_qr_start_with(cfg).unwrap();
+        assert_eq!(doubao_qr_poll(&session).unwrap(), None, "scanned=pending");
+        assert_eq!(doubao_qr_poll(&session).unwrap(), None, "expired 也不返回 cookie（上层超时）");
+        tx.send(()).ok(); handle.join().ok();
+    }
+
+    #[test]
+    fn doubao_client_csrf_empty_rejected() {
+        // 专项：csrf 为空必须报错（用返回空 csrf 的 mock）
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel::<()>();
+        let handle = thread::spawn(move || {
+            loop {
+                if rx.try_recv().is_ok() { break; }
+                let mut stream = match listener.accept() {
+                    Ok((s, _)) => s,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(std::time::Duration::from_millis(5));
+                        continue;
+                    }
+                    Err(_) => break,
+                };
+                let mut buf = [0u8; 1024];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let path = req.split_whitespace().nth(1).unwrap_or("/");
+                let body = if path.contains("csrf_token") {
+                    json!({"data": {"passport_csrf_token": ""}}).to_string()
+                } else { "{}".to_string() };
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()
+                );
+                stream.write_all(resp.as_bytes()).ok();
+            }
+        });
+        let cfg = DoubaoClientConfig { base: format!("http://{addr}"), aid: "1".into(), user_agent: "test".into() };
+        let err = doubao_qr_start_with(cfg).unwrap_err();
+        assert!(format!("{err}").contains("csrf"), "错误: {err}");
+        tx.send(()).ok(); handle.join().ok();
+    }
+
+    /// 真机冒烟（需网络，默认忽略）：`cargo test -p switch-protocol -- --ignored`。
+    /// 验证真实 passport API 可达 + QR PNG 解码出登录 URL。
+    #[test]
+    #[ignore = "需要访问真实 doubao.com passport API"]
+    fn live_doubao_qr_start_smoke() {
+        let session = doubao_qr_start().expect("真机 passport 应可达");
+        assert!(!session.token.is_empty());
+        assert!(!session.csrf.is_empty());
+        assert!(
+            session.verification_uri.contains("doubao.com") || session.verification_uri.contains("zjsms.com"),
+            "QR URL: {}", session.verification_uri
+        );
+        println!("LIVE token={} ... uri={}", session.token, session.verification_uri);
     }
 }
