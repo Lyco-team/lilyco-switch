@@ -73,9 +73,23 @@ sessionid=7466c4a7a058ad55... cookies=28
 ✅ 客户端 API 回复 + 模型切换全部通过
 ```
 
-机制：`DoubaoChatClient.chat_completion(text, need_deep_think)`，
-`need_deep_think` 0=快速/1=思考/3=专家，走豆包客户端 API（非网页 CDP）。
-4 个 conversation_id 全不同 → 证明每次切换真正发起独立请求，模型切换生效。
+机制：`DoubaoChatClient.chat_completion(text, need_deep_think, model_item_key)`，
+`need_deep_think` 0=快速/1=思考/3=专家 切豆包三模式；`model_item_key` 切第三方模型
+（BuddySwitch `external.rs` `doubao_model_config` 同款）：
+
+| 模型 | model_item_key |
+|---|---|
+| deepseek-v4-flash | `person-deepseek-v4-1-flash-261017` |
+| deepseek-v4-pro | `person-deepseek-v4-pro-ga-260813` |
+| kimi-k3.1-pro | `person-kimi-k3-1-pro-261111` |
+| glm-5.3 | `person-glm-5-3-261111` |
+
+实现：给 doubao2api client 加向后兼容的 `model_item_key` 参数（默认 None 不影响现有），
+在 option 注入 `model_config` / `aggregate_params` / `conversation_init_ext` / `agent_mode`
+四个字段（与 BuddySwitch 桌面网关请求完全一致）。SSE 实测服务端回显
+`"model_item_key":"person-deepseek-v4-1-flash-261017"`；第三方模型回复带明显不同的
+能力描述（文档/表格/PPT/飞书/浏览器 agent），普通豆包是 Seed 自述，可区分。
+8 个 conversation_id 全不同 → 证明每次切换真正发起独立请求。
 
 ## 本次修复（测试驱动发现的真实 bug）
 
