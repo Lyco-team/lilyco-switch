@@ -46,3 +46,7 @@ cargo run -p lilyco-switch -- gateway start              # 启动豆包多模型
   配合 `gateway` 子命令启动 doubao2api 多模型网关（BuddySwitch external-gateway 模式），
   支持豆包/DeepSeek/Kimi/GLM 等模型，OpenAI 兼容 `/v1/*`。
 - **Trae**：需本机 Trae 客户端 icube 设备私钥，给出明确前置错误提示（不静默失败）。
+
+## 独立标准 API 聚合网关
+
+新增 [gateway/](gateway/README.md) 子工作区：标准 OpenAI API、明确的免费模型白名单、故障转移、模型与账户冷却。与原扫码登录及豆包网关命令独立，不修改现有发布流程。

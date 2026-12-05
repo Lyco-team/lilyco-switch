@@ -1,4 +1,5 @@
 [workspace]
+exclude = ["gateway"]
 members = [
     "crates/switch-core",
     "crates/switch-protocol",
