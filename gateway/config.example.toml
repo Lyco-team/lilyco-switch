@@ -1,0 +1,33 @@
+# Sample endpoints; replace with independently authorized API services.
+[server]
+bind = "127.0.0.1"
+port = 57910
+[server.access]
+api_key_env = "SWITCH_GATEWAY_KEY"
+[routing]
+order = ["primary", "secondary"]
+cooldown_secs = 60
+max_attempts = 4
+request_timeout_secs = 60
+[providers.primary]
+kind = "openai"
+[providers.primary.endpoint]
+base_url = "http://127.0.0.1:18080/v1"
+label = "Primary API"
+[providers.primary.auth]
+api_key_env = "PRIMARY_API_KEY"
+[providers.primary.models]
+default = "example-free"
+fallback = ["example-free"]
+free_models = ["example-free"]
+[providers.secondary]
+kind = "openai"
+[providers.secondary.endpoint]
+base_url = "http://127.0.0.1:18081/v1"
+label = "Secondary API"
+[providers.secondary.auth]
+api_key_env = "SECONDARY_API_KEY"
+[providers.secondary.models]
+default = "example-free"
+fallback = ["example-free"]
+free_models = ["example-free"]
