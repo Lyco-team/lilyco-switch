@@ -1,0 +1,35 @@
+name: gateway-ci
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "gateway/**"
+      - ".github/workflows/gateway-*.yml"
+  pull_request:
+    paths:
+      - "gateway/**"
+      - ".github/workflows/gateway-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --manifest-path gateway/Cargo.toml --all -- --check
+      - name: Gateway unit tests
+        run: cargo test --manifest-path gateway/Cargo.toml --workspace --locked
+      - name: Build gateway
+        run: cargo build --manifest-path gateway/Cargo.toml --locked -p hub-server
+      - name: Local HTTP integration tests
+        run: python3 gateway/tests/smoke.py gateway/target/debug/lilyco-switch-gateway
+      - name: Existing CLI regression
+        run: cargo test --workspace --locked
