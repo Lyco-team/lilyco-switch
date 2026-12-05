@@ -1,0 +1,91 @@
+name: gateway-release
+
+on:
+  push:
+    tags: ["gateway-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify tag version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("gateway/Cargo.toml","rb"))["workspace"]["package"]["version"])')
+          test "$GITHUB_REF_NAME" = "gateway-v$version"
+      - run: cargo test --manifest-path gateway/Cargo.toml --workspace --locked
+      - run: cargo build --manifest-path gateway/Cargo.toml --locked -p hub-server
+      - run: python3 gateway/tests/smoke.py gateway/target/debug/lilyco-switch-gateway
+  build:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --manifest-path gateway/Cargo.toml --release --locked -p hub-server --target ${{ matrix.target }}
+      - name: Package binary and sample configuration
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          bin=lilyco-switch-gateway
+          if [[ "$TARGET" == *windows* ]]; then bin="$bin.exe"; fi
+          name="lilyco-switch-gateway-$TARGET"
+          mkdir -p "$name"
+          cp "gateway/target/$TARGET/release/$bin" "$name/"
+          cp gateway/config.example.toml gateway/README.md "$name/"
+          tar -czf "$name.tgz" "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gateway-${{ matrix.target }}
+          path: lilyco-switch-gateway-*.tgz
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gateway-*
+          path: assets
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: sha256sum *.tgz > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Lilyco Switch Gateway ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            assets/*.tgz
+            assets/SHA256SUMS

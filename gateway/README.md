@@ -38,3 +38,11 @@ python3 tests/smoke.py target/debug/lilyco-switch-gateway
 ~~~
 
 No real provider credentials or quota are used by this test.
+
+## Binary releases
+
+Gateway tags use `gateway-vX.Y.Z`, independently of the CLI's `vX.Y.Z`
+tags. Gateway prereleases provide platform-specific archives and SHA256SUMS.
+Verify the archive checksum, extract it, then invoke the binary with the path to
+a locally configured TOML file. CI runs the gateway unit tests, local HTTP
+fixture, and existing CLI regression without external provider credentials.
